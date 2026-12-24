@@ -3,7 +3,8 @@ import typing
 import pytest
 
 from plexy import Criteria, Plex, Preferences, Settings, Title, WatchingPreference
-from tests.builders import audio, part, preferences, video
+from plexy.api import VideoPart
+from tests.builders import audio, part, preferences, video, video_stream
 from tests.builders import subtitle as subtitle_stream
 from tests.conftest import URL
 from tests.fakeplex import FakePlex, Request
@@ -76,6 +77,36 @@ def test_second_run_changes_nothing(fake_plex: FakePlexFactory) -> None:
     # then
     assert fake.puts == []
     assert changes == 0
+
+
+def test_error_in_the_subtitle_choice_writes_nothing(
+    fake_plex: FakePlexFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # given
+    fake = fake_plex(items=[video(part(video_stream("ja"), audio("en", 1, selected=True), audio("ja", 2)))])
+
+    def fail(*args: typing.Any) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(VideoPart, "choose_subtitle_track", fail)
+
+    # when
+    with pytest.raises(RuntimeError):
+        run(Criteria(), preferences(WatchingPreference.ORIGINAL, "pt"))
+
+    # then
+    assert fake.puts == []
+
+
+def test_keep_selected_subtitle_with_no_selection(fake_plex: FakePlexFactory) -> None:
+    # given
+    fake = fake_plex(items=[video(part(audio("en", 1, selected=True), subtitle_stream("pt", 2)))])
+
+    # when
+    run(Criteria(), preferences(WatchingPreference.ORIGINAL, "pt", keep_selected_subtitle=True))
+
+    # then
+    assert fake.puts == [subtitle(1, 3)]
 
 
 def test_search_sends_show_filters(fake_plex: FakePlexFactory) -> None:
@@ -160,13 +191,71 @@ def test_subtitle_options(fake_plex: FakePlexFactory, options: dict[str, typing.
     assert fake.puts == expected
 
 
-def test_audio_that_matches_the_language_needs_no_subtitle(fake_plex: FakePlexFactory) -> None:
+@pytest.mark.parametrize(("language", "track"), [("en", "en-US"), ("no", "nb")])
+def test_audio_that_matches_the_language_needs_no_subtitle(
+    fake_plex: FakePlexFactory, language: str, track: str
+) -> None:
     # given
-    streams = [audio("en-US", 1, selected=True), subtitle_stream("pt", 2, selected=True), subtitle_stream("en", 3)]
+    streams = [audio(track, 1, selected=True), subtitle_stream("pt", 2, selected=True), subtitle_stream(language, 3)]
+    fake = fake_plex(items=[video(part(*streams))])
+
+    # when
+    run(Criteria(), preferences(WatchingPreference.DUBBED, language))
+
+    # then
+    assert fake.puts == [subtitle(1, 0)]
+
+
+@pytest.mark.parametrize(
+    ("selected", "options", "expected"),
+    [
+        pytest.param(False, {}, [], id="nothing selected"),
+        pytest.param(True, {}, [subtitle(1, 0)], id="remove the selection"),
+        pytest.param(True, {"force_subtitles": True}, [subtitle(1, 0)], id="force subtitles"),
+        pytest.param(True, {"keep_selected_subtitle": True}, [], id="keep selected subtitle"),
+    ],
+)
+def test_no_subtitle_in_the_language(
+    fake_plex: FakePlexFactory, selected: bool, options: dict[str, typing.Any], expected: list[Request]
+) -> None:
+    # given
+    streams = [audio("en", 1, selected=True), subtitle_stream("de", 2, selected=selected)]
+    fake = fake_plex(items=[video(part(*streams))])
+
+    # when
+    changes = run(Criteria(), preferences(WatchingPreference.ORIGINAL, "pt-BR", **options))
+
+    # then
+    assert fake.puts == expected
+    assert changes == len(expected)
+
+
+def test_commentary_in_the_language_keeps_the_subtitle(fake_plex: FakePlexFactory) -> None:
+    # given
+    streams = [
+        video_stream("ja"),
+        audio("ja", 1, selected=True),
+        audio("en", 2, title="Commentary"),
+        subtitle_stream("en", 3, selected=True),
+    ]
     fake = fake_plex(items=[video(part(*streams))])
 
     # when
     run(Criteria(), preferences(WatchingPreference.DUBBED, "en"))
 
     # then
-    assert fake.puts == [subtitle(1, 0)]
+    assert fake.puts == []
+
+
+@pytest.mark.parametrize(("language", "track"), [("pt-BR", "pt-PT"), ("en-US", "en")])
+def test_audio_that_does_not_match_the_country_needs_a_subtitle(
+    fake_plex: FakePlexFactory, language: str, track: str
+) -> None:
+    # given
+    fake = fake_plex(items=[video(part(audio(track, 1, selected=True), subtitle_stream(language, 2)))])
+
+    # when
+    run(Criteria(), preferences(WatchingPreference.DUBBED, language))
+
+    # then
+    assert fake.puts == [subtitle(1, 3)]
