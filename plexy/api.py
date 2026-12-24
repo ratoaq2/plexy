@@ -218,7 +218,7 @@ class Preferences:
     def __init__(
         self,
         watching_preference: WatchingPreference,
-        language: babelfish.Language | None,
+        language: babelfish.Language,
         audio_codecs: set[str],
         excluded_audio_codecs: set[str],
         subtitle_codecs: set[str],

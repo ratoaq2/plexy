@@ -151,7 +151,7 @@ These are the options of `plexy preferences`. The last argument is the watching 
 
 | Option | What it does |
 | --- | --- |
-| `-l`, `--language` | Your language, for example `en` or `pt-BR`. |
+| `-l`, `--language` | Your language, for example `en` or `pt-BR`. Required. |
 | `-t`, `--title` | Only this movie, show, season, or episode, for example `The Matrix (1999)` or `The Boys s2`. You can use it more than one time. |
 | `-L`, `--library` | Only this library, for example `Movies`. You can use it more than one time. |
 | `-n`, `--newer-than` | Only the titles added in this time, for example `12h` or `1w2d`. |

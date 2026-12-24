@@ -4,6 +4,10 @@
 
 - Fix `--title` with season 0 or episode 0. `The Boys s00` now selects only the specials, not all the episodes.
 - Fix `--title` with a year for a show, a season, or an episode. The year is now the year of the show, not of the episode.
+- `--language` is now required. Before, plexy stopped with a traceback when it was missing. In some cases, plexy changed the audio first.
+- A key with no value in a configuration file now has no effect. An empty YAML file also has no effect.
+- `language: no` in a YAML file now gives a clear error. YAML reads `no` as false. Write `language: "no"`.
+- Fix a crash when a title in a configuration file is a number, for example `1917`.
 
 ## 0.3.1
 

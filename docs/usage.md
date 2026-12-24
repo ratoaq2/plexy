@@ -71,6 +71,7 @@ Options:
                                   show, a season or an episode. e.g: Avatar, The Matrix (1999),
                                   The Boys s2, Chernobyl s01e03, Game of Thrones (2011) s03e09
   -l, --language LANGUAGE         Desired watching language as IETF code, e.g.: en, pt-BR.
+                                  [required]
   -a, --audio-codec [dca|aac|opus|ac3|eac3|truehd|flac|mp2|mp3|vorbis|pcm|unknown]
                                   Accepted audio codec.
   -A, --excluded-audio-codec [dca|aac|opus|ac3|eac3|truehd|flac|mp2|mp3|vorbis|pcm|unknown]
@@ -104,6 +105,9 @@ A configuration file gives the default value of each option. It is a YAML or a J
 - The options of the `preferences` command go in the `preferences` section. The `{original|dubbed}` argument
   is `watching_preference`.
 - An option with more than one value (for example `library`) is a list.
+- A key with no value has no effect.
+- In YAML, put the language `no` (Norwegian) in quotes: `language: "no"`. Without quotes, YAML reads it as
+  false.
 
 ```yaml
 url: http://myplexserver:32400
