@@ -2,12 +2,18 @@
 
 ## Unreleased
 
+- plexy no longer selects a subtitle in another language. When no subtitle is in your language, plexy removes the subtitle selection. plexy can still select a subtitle with an unknown language. To keep the subtitle that you selected, use `--keep-selected-subtitle`.
+- `dubbed` now selects the original audio when no audio track is in your language.
+- plexy now selects a commentary or audio description track only when there is no full audio track. Before, a commentary in your language came before the full original audio.
+- plexy now keeps the selected audio when no audio track is in the language that it looks for. Before, it selected the first track. If no audio is selected, or if plexy cannot use the selected track, plexy selects the best track by its rules.
 - Fix `--title` with season 0 or episode 0. `The Boys s00` now selects only the specials, not all the episodes.
 - Fix `--title` with a year for a show, a season, or an episode. The year is now the year of the show, not of the episode.
+- Fix a crash in `original` when plexy cannot find the original language.
 - `--language` is now required. Before, plexy stopped with a traceback when it was missing. In some cases, plexy changed the audio first.
 - A key with no value in a configuration file now has no effect. An empty YAML file also has no effect.
 - `language: no` in a YAML file now gives a clear error. YAML reads `no` as false. Write `language: "no"`.
 - Fix a crash when a title in a configuration file is a number, for example `1917`.
+- plexy now treats the Norwegian codes `no`, `nb`, and `nn` as the same language. The exact code still comes first.
 
 ## 0.3.1
 

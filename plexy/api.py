@@ -20,6 +20,11 @@ from plexy.utils import get_expected_languages, get_title
 
 logger = logging.getLogger(__name__)
 
+UNKNOWN_LANGUAGE = babelfish.Language("und")
+
+# Norwegian: nb (nob) and nn (nno) have the same base language as no (nor)
+BASE_LANGUAGES = {"nob": "nor", "nno": "nor"}
+
 
 @enum.unique
 class AudioCodec(enum.Enum):
@@ -335,7 +340,7 @@ class Stream:
         elif expected_languages:
             language = expected_languages[0] if "language" not in guessed else guessed["language"]
         else:
-            language = guessed.get("language") or babelfish.Language("und")
+            language = guessed.get("language") or UNKNOWN_LANGUAGE
 
         return Stream(
             stream,
@@ -398,10 +403,16 @@ class Stream:
         return f"<{self.__class__.__name__} - {self}]>"
 
 
+def same_base(language: babelfish.Language, other: babelfish.Language) -> bool:
+    """Return True if the languages have the same base language. The country and the script have no effect."""
+    codes = {BASE_LANGUAGES.get(lang.alpha3, lang.alpha3) for lang in (language, other)}
+    return len(codes) == 1
+
+
 def matches(language: babelfish.Language, target: babelfish.Language) -> bool:
     """Return True if each part of the target (base language, script, country) is the same in the language."""
     return (
-        language.alpha3 == target.alpha3
+        same_base(language, target)
         and target.script in (None, language.script)
         and target.country in (None, language.country)
     )
@@ -422,11 +433,11 @@ class VideoPart:
 
         def language_key(stream: Stream) -> tuple[bool | int, ...]:
             language = stream.language
-            same_base = language.alpha3 == desired_language.alpha3
-            other_script = same_base and desired_language.script not in (None, language.script)
-            other_country = same_base and desired_language.country not in (None, language.country)
+            other_base = not same_base(language, desired_language)
+            other_script = not other_base and desired_language.script not in (None, language.script)
+            other_country = not other_base and desired_language.country not in (None, language.country)
             return (
-                not same_base,
+                other_base,
                 stream.forced or stream.commentary or stream.descriptive,  # missing content
                 not matches(language, desired_language),
                 other_script,
@@ -456,10 +467,10 @@ class VideoPart:
     def original_language(self) -> babelfish.Language | None:
         language = self.__original_language
         media_language = self.__media_language()
-        if language and any(stream.language.alpha3 == language.alpha3 for stream in self.audio_streams):
+        if language and any(same_base(stream.language, language) for stream in self.audio_streams):
             logger.debug("%s - original language %s from TMDB", self.title, language)
             # TMDB has no country. The media can have one, for example en-US.
-            if media_language and media_language.alpha3 == language.alpha3:
+            if media_language and same_base(media_language, language):
                 return media_language
             return language
 
@@ -508,64 +519,74 @@ class VideoPart:
         if preferences.keep_selected_audio:
             return self.selected_audio
 
-        target_language = (
-            preferences.language
-            if (preferences.watching_preference == WatchingPreference.DUBBED)
-            else self.original_language
-        )
-        language_key = VideoPart.__get_lang_key(target_language)
+        streams = [
+            audio
+            for audio in self.audio_streams
+            if (not preferences.audio_codecs or audio.codec in preferences.audio_codecs)
+            and audio.codec not in preferences.excluded_audio_codecs
+        ]
+        if not streams:
+            return self.selected_audio
 
-        streams = sorted(
-            [
-                audio
-                for audio in self.audio_streams
-                if (not preferences.audio_codecs or audio.codec in preferences.audio_codecs)
-                and audio.codec not in preferences.excluded_audio_codecs
-            ],
-            key=language_key,
-        )
+        # a commentary or audio description track is only for a media part with no full track
+        streams = [stream for stream in streams if not (stream.commentary or stream.descriptive)] or streams
 
-        return streams[0] if streams else self.selected_audio
+        target_language = self.original_language or UNKNOWN_LANGUAGE
+        if preferences.watching_preference == WatchingPreference.DUBBED and any(
+            same_base(stream.language, preferences.language) for stream in streams
+        ):
+            target_language = preferences.language
+
+        # with no track in a known target language, keep the selection
+        has_target = target_language != UNKNOWN_LANGUAGE and any(
+            same_base(stream.language, target_language) for stream in streams
+        )
+        if not has_target and self.selected_audio in streams:
+            return self.selected_audio
+
+        return min(streams, key=VideoPart.__get_lang_key(target_language))
 
     def choose_subtitle_track(self, preferences: Preferences) -> Stream | None:
-        language_key = VideoPart.__get_lang_key(preferences.language)
+        streams = [
+            subtitle
+            for subtitle in self.subtitle_streams
+            if (not preferences.subtitle_codecs or subtitle.codec in preferences.subtitle_codecs)
+            and subtitle.codec not in preferences.excluded_subtitle_codecs
+        ]
+        if not streams:
+            return self.selected_subtitle
 
-        streams = sorted(
-            [
-                subtitle
-                for subtitle in self.subtitle_streams
-                if (not preferences.subtitle_codecs or subtitle.codec in preferences.subtitle_codecs)
-                and subtitle.codec not in preferences.excluded_subtitle_codecs
-            ],
-            key=language_key,
-        )
-
-        return streams[0] if streams else self.selected_subtitle
+        # an unknown language is falsy. The stream can be in the desired language.
+        candidates = [
+            stream for stream in streams if not stream.language or same_base(stream.language, preferences.language)
+        ]
+        return min(candidates, key=VideoPart.__get_lang_key(preferences.language), default=None)
 
     def save_preferences(self, preferences: Preferences) -> Change | None:
         previous_selected_audio = self.selected_audio
         previous_selected_subtitle = self.selected_subtitle
 
         selected_audio = self.choose_audio_track(preferences)
+        audio_matches = selected_audio is not None and matches(selected_audio.language, preferences.language)
+        selected_subtitle: Stream | None = None
+        if preferences.keep_selected_subtitle and previous_selected_subtitle:
+            selected_subtitle = previous_selected_subtitle
+        elif not audio_matches or preferences.force_subtitles:
+            selected_subtitle = self.choose_subtitle_track(preferences)
+
         if selected_audio is not None and selected_audio != previous_selected_audio:
             logger.debug("%s - new audio track in %s selected: %s", self.title, selected_audio.language, selected_audio)
             self.select_audio(selected_audio)
 
-        audio_matches = selected_audio is not None and matches(selected_audio.language, preferences.language)
-        selected_subtitle = previous_selected_subtitle
-        if preferences.keep_selected_subtitle and selected_subtitle:
-            pass
-        elif not audio_matches or preferences.force_subtitles:
-            selected_subtitle = self.choose_subtitle_track(preferences)
-            if selected_subtitle is not None and selected_subtitle != previous_selected_subtitle:
+        if selected_subtitle != previous_selected_subtitle:
+            if selected_subtitle is not None:
                 logger.debug(
                     "%s new subtitle in %s selected: %s", self.title, selected_subtitle.language, selected_subtitle
                 )
                 self.select_subtitle(selected_subtitle)
-        elif previous_selected_subtitle:
-            logger.debug("%s - no subtitle selected", self.title)
-            self.unselect_subtitle()
-            selected_subtitle = None
+            else:
+                logger.debug("%s - no subtitle selected", self.title)
+                self.unselect_subtitle()
 
         if selected_audio != previous_selected_audio or selected_subtitle != previous_selected_subtitle:
             return Change(self, previous_selected_audio, previous_selected_subtitle, selected_audio, selected_subtitle)

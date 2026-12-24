@@ -26,7 +26,10 @@ and a watching preference:
 | Preference | Audio track | Subtitle track |
 | --- | --- | --- |
 | `original` | The original audio. | Your language, if the audio is not in your language. |
-| `dubbed` | Your language. | Your language, only if no audio track is in your language. |
+| `dubbed` | Your language, or else the original audio. | Your language, if the audio is not in your language. |
+
+plexy does not select a subtitle track in another language. If no track is in your language, plexy uses a
+track with an unknown language. If there is no such track, plexy selects no subtitles.
 
 plexy gives a lower priority to:
 
@@ -240,7 +243,9 @@ plexy sorts the tracks with rules, for example a normal track before an SDH trac
 [Stream selection](docs/stream-selection.md).
 
 **Why did plexy remove my subtitles?**
-plexy removes the subtitles when the audio is in your language. To keep subtitles, use `--force-subtitles`.
+plexy removes the subtitles when the audio is in your language. To select subtitles also in this case, use
+`--force-subtitles`. plexy also removes subtitles in another language when no subtitle track is in your
+language. To keep the subtitles that you selected, use `--keep-selected-subtitle`.
 
 **Does plexy change the tracks for all the users of my Plex server?**
 No. It changes them only for one Plex user: the user of the token, or the user of `--user`. For a second user,
