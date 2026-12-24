@@ -6,7 +6,7 @@ from plexy import Criteria, Title
 from plexy.api import LibraryType
 
 MOVIE = LibraryType.MOVIE
-SHOW = LibraryType.EPISODE
+SHOW = LibraryType.SHOW
 
 
 def criteria(*titles: str, **options: typing.Any) -> Criteria:

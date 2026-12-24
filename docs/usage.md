@@ -26,6 +26,7 @@ plexy --config friend.yml preferences --language de dubbed
 
 plexy sends the name to Plex as a title filter. Plex selects the titles that contain the name. For example,
 `Matrix` selects all the Matrix movies. Add the year to select one movie: `The Matrix (1999)`.
+For a show, a season, or an episode, the year is the year of the show. Season 0 (`s00`) is the specials.
 
 The language rules (for example, why `en` also selects `en-US`) are in
 [Stream selection](stream-selection.md).

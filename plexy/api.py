@@ -58,7 +58,7 @@ class WatchingPreference(enum.Enum):
 @enum.unique
 class LibraryType(enum.Enum):
     MOVIE = "movie"
-    EPISODE = "episode"
+    SHOW = "show"
 
 
 title_re = re.compile(r"^(?P<name>.*?)\s*((?:\((?P<year>\d{4})\))?\s*)(?:s(?P<season>\d+)(?:e(?P<episode>\d+))?)?$")
@@ -170,8 +170,7 @@ class Criteria:
         if self.older_than:
             filters["addedAt<<"] = self.older_than
         if names:
-            prefix = "show" if lib_type == LibraryType.EPISODE else "movie"
-            filters[f"{prefix}.title"] = names
+            filters[f"{lib_type.value}.title"] = names
 
         return filters
 
@@ -189,15 +188,12 @@ class Criteria:
 
         filters: list[typing.Mapping[str, typing.Any]] = []
         for title in titles:
-            if title.is_episode and lib_type != LibraryType.EPISODE:
-                continue
-
             cur_filter = self.__to_filter(title.name, lib_type)
             if title.year:
                 cur_filter[f"{lib_type.value}.year"] = title.year
-            if title.season:
+            if title.season is not None:
                 cur_filter["season.index"] = title.season
-            if title.episode:
+            if title.episode is not None:
                 cur_filter["episode.index"] = title.episode
             filters.append(cur_filter)
 
@@ -671,7 +667,7 @@ class Plex:
         for section in sections:
             logger.debug("Entering section %s", section.title)
             if section.type == "show":
-                filters_list = criteria.to_filters(LibraryType.EPISODE)
+                filters_list = criteria.to_filters(LibraryType.SHOW)
                 for filters in filters_list:
                     episodes: list[plexapi.video.Episode] = section.all(libtype="episode", filters=filters)
                     logger.debug("Found %d episodes in section %s", len(episodes), section.title)

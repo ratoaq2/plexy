@@ -255,7 +255,7 @@ plexy does not keep the old selection. Run plexy again with other options, or se
 
 **plexy says "No video found". Why?**
 No title matches your filters. Check the name of the title and the library. When `--title` has a year, it
-must be the year in Plex.
+must be the year in Plex. For an episode, use the year of the show.
 
 ## Report a bug
 

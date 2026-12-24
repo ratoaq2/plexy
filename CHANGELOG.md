@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fix `--title` with season 0 or episode 0. `The Boys s00` now selects only the specials, not all the episodes.
+- Fix `--title` with a year for a show, a season, or an episode. The year is now the year of the show, not of the episode.
+
 ## 0.3.1
 
 - plexy now requires trakit 0.6.0. trakit now finds more forced streams: "Signs", "Foreign", and "S&S" in the stream title. It reads "LA" after Spanish as Latin America (`es-419`).
