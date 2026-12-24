@@ -142,6 +142,14 @@ def test_no_video_found(invoke: Invoke, fake_plex: FakePlexFactory) -> None:
             },
             id="config option overrides",
         ),
+        pytest.param(
+            ["--config", "other.json", "preferences", "original"],
+            {
+                "plexy.json": {"url": URL, "token": "token", "preferences": {"language": "en"}},
+                "other.json": {"url": None, "preferences": None},
+            },
+            id="empty keys do not override",
+        ),
     ],
 )
 def test_config_file(invoke: Invoke, fake_plex: FakePlexFactory, args: list[str], files: dict[str, typing.Any]) -> None:
@@ -171,6 +179,61 @@ def test_invalid_option(invoke: Invoke, args: list[str], expected: str) -> None:
     # then
     assert result.exit_code == 2
     assert expected in result.output
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        pytest.param({}, id="no key"),
+        pytest.param({"preferences": {"language": None}}, id="empty key in the config file"),
+    ],
+)
+def test_language_is_required(invoke: Invoke, fake_plex: FakePlexFactory, config: dict[str, typing.Any]) -> None:
+    # given
+    fake = fake_plex("movie_1")
+
+    # when
+    result = invoke(*SERVER, "preferences", "original", files={"plexy.json": config})
+
+    # then
+    assert result.exit_code == 2
+    assert "Missing option '-l' / '--language'" in result.output
+    assert fake.puts == []
+
+
+def test_empty_yaml_config_file(invoke: Invoke, fake_plex: FakePlexFactory, tmp_path: Path) -> None:
+    # given
+    fake_plex("movie_1")
+    (tmp_path / "plexy.yml").write_text("# no keys", encoding="utf-8")
+
+    # when
+    result = invoke(*SERVER, "preferences", "-l", "en", "original")
+
+    # then
+    assert result.exit_code == 0, result.output
+
+
+def test_title_that_is_a_number(invoke: Invoke, fake_plex: FakePlexFactory) -> None:
+    # given
+    fake = fake_plex("movie_1")
+
+    # when
+    result = invoke(
+        *SERVER, "preferences", "-l", "en", "original", files={"plexy.json": {"preferences": {"title": [1917]}}}
+    )
+
+    # then
+    assert result.exit_code == 0, result.output
+    assert [r.params["title"] for r in fake.searches if r.params["type"] == "1"] == ["1917"]
+
+
+def test_boolean_language(invoke: Invoke) -> None:
+    # when: YAML reads `language: no` as false
+    result = invoke(*SERVER, "preferences", "original", files={"plexy.json": {"preferences": {"language": False}}})
+
+    # then
+    assert result.exit_code == 2
+    assert "False is not a valid language" in result.output
 
 
 @pytest.mark.parametrize(
