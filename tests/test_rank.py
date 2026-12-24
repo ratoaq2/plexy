@@ -476,6 +476,23 @@ def test_dubbed_excluded_codec_uses_the_original_audio() -> None:
     assert chosen.index == 2
 
 
+def test_channel_names_are_not_a_country() -> None:
+    # given
+    channels = "EAC3 8 Channels (FL+FR+FC+LFE+SL+SR+TFL+TFR)"
+    titles = {
+        "displayTitle": f"English ({channels} + Atmos)",
+        "extendedDisplayTitle": f"Atmos 7.1 (English {channels})",
+    }
+    target = video_part(video_stream("en"), audio("en", 1, codec="eac3", **titles), audio("en", 2, selected=True))
+
+    # when
+    chosen = target.choose_audio_track(preferences(ORIGINAL, "pt-BR"))
+
+    # then
+    assert chosen is not None
+    assert (str(chosen.language), chosen.index) == ("en", 1)
+
+
 def test_flag_word_in_short_title() -> None:
     # given
     elem = video(part(subtitle("pt", 1, title="SDH", displayTitle="Portuguese", extendedDisplayTitle=None)))
