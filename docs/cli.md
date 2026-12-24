@@ -12,7 +12,8 @@ The user reference (all options, parameter formats, configuration files and thei
 ## Config files
 
 `set_default_config` reads the config files into the Click `default_map`. It uses a shallow `dict.update`, so a
-later file replaces each top-level key, for example all of `preferences`. The user config directory comes
+later file replaces each top-level key, for example all of `preferences`. Before the update,
+`without_empty_keys` removes the keys with no value. The user config directory comes
 from `appdirs`.
 
 The `plexy` group has `--url`, `--token`, `--tmdb-key`, and `--user`. The config keys are `url`, `token`,

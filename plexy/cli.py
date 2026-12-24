@@ -50,7 +50,8 @@ class LanguageParamType(click.ParamType):
 
     def convert(self, value: typing.Any, param: click.Parameter | None, ctx: click.Context | None) -> typing.Any:
         try:
-            return babelfish.Language.fromietf(value)
+            # YAML reads an unquoted `no` as False. str() gives a clear error, not a traceback.
+            return babelfish.Language.fromietf(str(value))
         except (babelfish.Error, ValueError):
             self.fail(f"{click.style(f'{value}', bold=True)} is not a valid language")
 
@@ -72,7 +73,8 @@ class TitleParamType(click.ParamType):
 
     def convert(self, value: typing.Any, param: click.Parameter | None, ctx: click.Context | None) -> typing.Any:
         try:
-            return Title.from_string(value)
+            # YAML reads a title such as 1917 as a number
+            return Title.from_string(str(value))
         except InvalidTitle:
             self.fail(f"{click.style(f'{value}', bold=True)} is not a valid title")
 
@@ -121,6 +123,15 @@ class DebugProgressBar(typing.Generic[T]):
             return self.progressbar.__exit__(exc_type, exc_val, exc_tb)
 
 
+def without_empty_keys(config: dict[str, typing.Any]) -> dict[str, typing.Any]:
+    """Remove the keys with no value. Click accepts None for a required option."""
+    return {
+        key: without_empty_keys(value) if isinstance(value, dict) else value
+        for key, value in config.items()
+        if value is not None
+    }
+
+
 def read_config(config: str) -> typing.Any:
     with open(config, encoding="utf-8") as f:
         if config.endswith(".json"):
@@ -128,7 +139,7 @@ def read_config(config: str) -> typing.Any:
         elif config.endswith(".yml") or config.endswith(".yaml"):
             import yaml
 
-            return yaml.safe_load(f)
+            return yaml.safe_load(f) or {}
         else:
             raise click.BadParameter(f"Invalid config file {config}")
 
@@ -141,11 +152,11 @@ def set_default_config(ctx: click.Context, param: click.Parameter | None, config
         for ext in (".json", ".yml", ".yaml"):
             config_path = os.path.join(d, f"{name}{ext}")
             if os.path.isfile(config_path):
-                default_map.update(read_config(config_path))
+                default_map.update(without_empty_keys(read_config(config_path)))
 
     if config and os.path.exists(config):
         # and override values with user provided config
-        default_map.update(read_config(config))
+        default_map.update(without_empty_keys(read_config(config)))
 
     # a secret file overrides the config files. Click puts the command line and the env var before default_map.
     for key, envvar in SECRET_ENVVARS.items():
@@ -224,7 +235,13 @@ def plexy(ctx: click.Context, url: str, token: str, tmdb_key: str | None, user: 
     help="Filter for titles in your library. It could refer to a movie, a show, a season or an episode. "
     "e.g: Avatar, The Matrix (1999), The Boys s2, Chernobyl s01e03, Game of Thrones (2011) s03e09",
 )
-@click.option("-l", "--language", type=LANGUAGE, help="Desired watching language as IETF code, e.g.: en, pt-BR.")
+@click.option(
+    "-l",
+    "--language",
+    type=LANGUAGE,
+    required=True,
+    help="Desired watching language as IETF code, e.g.: en, pt-BR.",
+)
 @click.option("-a", "--audio-codec", type=AUDIO_CODEC, multiple=True, help="Accepted audio codec.")
 @click.option("-A", "--excluded-audio-codec", type=AUDIO_CODEC, multiple=True, help="Excluded audio codec.")
 @click.option("-s", "--subtitle-codec", type=SUBTITLE_CODEC, multiple=True, help="Accepted subtitle codec.")
@@ -251,7 +268,7 @@ def preferences(
     settings: Settings,
     library: tuple[str],
     title: tuple[Title],
-    language: babelfish.Language | None,
+    language: babelfish.Language,
     audio_codec: tuple[str],
     excluded_audio_codec: tuple[str],
     subtitle_codec: tuple[str],

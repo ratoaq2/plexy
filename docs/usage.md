@@ -26,6 +26,7 @@ plexy --config friend.yml preferences --language de dubbed
 
 plexy sends the name to Plex as a title filter. Plex selects the titles that contain the name. For example,
 `Matrix` selects all the Matrix movies. Add the year to select one movie: `The Matrix (1999)`.
+For a show, a season, or an episode, the year is the year of the show. Season 0 (`s00`) is the specials.
 
 The language rules (for example, why `en` also selects `en-US`) are in
 [Stream selection](stream-selection.md).
@@ -70,6 +71,7 @@ Options:
                                   show, a season or an episode. e.g: Avatar, The Matrix (1999),
                                   The Boys s2, Chernobyl s01e03, Game of Thrones (2011) s03e09
   -l, --language LANGUAGE         Desired watching language as IETF code, e.g.: en, pt-BR.
+                                  [required]
   -a, --audio-codec [dca|aac|opus|ac3|eac3|truehd|flac|mp2|mp3|vorbis|pcm|unknown]
                                   Accepted audio codec.
   -A, --excluded-audio-codec [dca|aac|opus|ac3|eac3|truehd|flac|mp2|mp3|vorbis|pcm|unknown]
@@ -103,6 +105,9 @@ A configuration file gives the default value of each option. It is a YAML or a J
 - The options of the `preferences` command go in the `preferences` section. The `{original|dubbed}` argument
   is `watching_preference`.
 - An option with more than one value (for example `library`) is a list.
+- A key with no value has no effect.
+- In YAML, put the language `no` (Norwegian) in quotes: `language: "no"`. Without quotes, YAML reads it as
+  false.
 
 ```yaml
 url: http://myplexserver:32400

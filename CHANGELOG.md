@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0
+
+- plexy no longer selects a subtitle in another language. When no subtitle is in your language, plexy removes the subtitle selection. plexy can still select a subtitle with an unknown language. To keep the subtitle that you selected, use `--keep-selected-subtitle`.
+- `dubbed` now selects the original audio when no audio track is in your language.
+- plexy now selects a commentary or audio description track only when there is no full audio track. Before, a commentary in your language came before the full original audio.
+- plexy now keeps the selected audio when no audio track is in the language that it looks for. Before, it selected the first track. If no audio is selected, or if plexy cannot use the selected track, plexy selects the best track by its rules.
+- Fix `--title` with season 0 or episode 0. `The Boys s00` now selects only the specials, not all the episodes.
+- Fix `--title` with a year for a show, a season, or an episode. The year is now the year of the show, not of the episode.
+- Fix a crash in `original` when plexy cannot find the original language.
+- `--language` is now required. Before, plexy stopped with a traceback when it was missing. In some cases, plexy changed the audio first.
+- A key with no value in a configuration file now has no effect. An empty YAML file also has no effect.
+- `language: no` in a YAML file now gives a clear error. YAML reads `no` as false. Write `language: "no"`.
+- Fix a crash when a title in a configuration file is a number, for example `1917`.
+- plexy now treats the Norwegian codes `no`, `nb`, and `nn` as the same language. The exact code still comes first.
+- Fix the language of an audio track when Plex shows its channel names, for example `8 Channels (FL+FR+FC+LFE+SL+SR)`. plexy read `SL` as Sierra Leone, and then selected another track.
+- plexy now requires trakit 0.7.0. When Plex gives no language, plexy no longer reads "Serbian (Latin)" as Latin American Spanish.
+
 ## 0.3.1
 
 - plexy now requires trakit 0.6.0. trakit now finds more forced streams: "Signs", "Foreign", and "S&S" in the stream title. It reads "LA" after Spanish as Latin America (`es-419`).

@@ -26,7 +26,10 @@ and a watching preference:
 | Preference | Audio track | Subtitle track |
 | --- | --- | --- |
 | `original` | The original audio. | Your language, if the audio is not in your language. |
-| `dubbed` | Your language. | Your language, only if no audio track is in your language. |
+| `dubbed` | Your language, or else the original audio. | Your language, if the audio is not in your language. |
+
+plexy does not select a subtitle track in another language. If no track is in your language, plexy uses a
+track with an unknown language. If there is no such track, plexy selects no subtitles.
 
 plexy gives a lower priority to:
 
@@ -151,7 +154,7 @@ These are the options of `plexy preferences`. The last argument is the watching 
 
 | Option | What it does |
 | --- | --- |
-| `-l`, `--language` | Your language, for example `en` or `pt-BR`. |
+| `-l`, `--language` | Your language, for example `en` or `pt-BR`. Required. |
 | `-t`, `--title` | Only this movie, show, season, or episode, for example `The Matrix (1999)` or `The Boys s2`. You can use it more than one time. |
 | `-L`, `--library` | Only this library, for example `Movies`. You can use it more than one time. |
 | `-n`, `--newer-than` | Only the titles added in this time, for example `12h` or `1w2d`. |
@@ -240,7 +243,9 @@ plexy sorts the tracks with rules, for example a normal track before an SDH trac
 [Stream selection](docs/stream-selection.md).
 
 **Why did plexy remove my subtitles?**
-plexy removes the subtitles when the audio is in your language. To keep subtitles, use `--force-subtitles`.
+plexy removes the subtitles when the audio is in your language. To select subtitles also in this case, use
+`--force-subtitles`. plexy also removes subtitles in another language when no subtitle track is in your
+language. To keep the subtitles that you selected, use `--keep-selected-subtitle`.
 
 **Does plexy change the tracks for all the users of my Plex server?**
 No. It changes them only for one Plex user: the user of the token, or the user of `--user`. For a second user,
@@ -255,7 +260,7 @@ plexy does not keep the old selection. Run plexy again with other options, or se
 
 **plexy says "No video found". Why?**
 No title matches your filters. Check the name of the title and the library. When `--title` has a year, it
-must be the year in Plex.
+must be the year in Plex. For an episode, use the year of the show.
 
 ## Report a bug
 

@@ -21,6 +21,14 @@ from plexy.utils import get_expected_languages, get_title
             "SDH - English (SRT)",
         ),
         ({"title": "SDH", "displayTitle": "Portuguese", "extendedDisplayTitle": None}, "Portuguese SDH"),
+        (
+            {
+                "title": None,
+                "displayTitle": "English (EAC3 8 Channels (FL+FR+SL+SR) + Atmos)",
+                "extendedDisplayTitle": None,
+            },
+            "English (EAC3  + Atmos)",
+        ),
         ({"title": None, "displayTitle": None, "extendedDisplayTitle": None}, None),
     ],
 )

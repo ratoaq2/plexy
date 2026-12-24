@@ -153,10 +153,6 @@ def test_age(config: dict[str, typing.Any], items: dict[str, Title]) -> None:
     assert not any(has_name(movie, v.title) for v in newer)
 
 
-@pytest.mark.xfail(
-    reason="to_filters sets episode.year for a show title with a year. It must set show.year. "
-    "Not strict: the test passes when all the episodes of the show are from the show year.",
-)
 def test_show_year(config: dict[str, typing.Any], items: dict[str, Title]) -> None:
     # when
     by_name = search(config, name_only(items["show"]))
