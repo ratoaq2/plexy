@@ -78,6 +78,18 @@ def test_second_run_changes_nothing(fake_plex: FakePlexFactory) -> None:
     assert changes == 0
 
 
+def test_search_sends_show_filters(fake_plex: FakePlexFactory) -> None:
+    # given
+    fake = fake_plex("episode_1")
+
+    # when
+    run(Criteria(titles=[Title.from_string("Show 1 (2024) s00")]), preferences(WatchingPreference.ORIGINAL, "pt-BR"))
+
+    # then
+    params = [r.params for r in fake.searches if r.params["type"] == "4"][0]
+    assert (params["show.title"], params["show.year"], params["season.index"]) == ("Show 1", "2024", "0")
+
+
 def test_search_sends_title_filter(fake_plex: FakePlexFactory) -> None:
     # given
     fake = fake_plex("movie_1")
