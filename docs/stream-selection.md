@@ -69,6 +69,7 @@ plexy sorts the streams by rank and selects the first. The code is `VideoPart.__
   `pt-BR` matches only `pt-BR`. The target `zh-TW-Hant` does not match `zh-TW`, because `zh-TW` has no script.
 - **Flag**: a mark on a stream. plexy reads a flag from Plex (`forced`, `hearingImpaired`, `visualImpaired`)
   or from a word in the title fields (`trakit`). It reads all the title fields of the stream.
+  It ignores the channel names that Plex adds, for example `8 Channels (FL+FR+FC+LFE+SL+SR)`.
 - **Missing content**: a forced, commentary, or audio description stream. It does not have all the dialogue.
   A forced subtitle has only some lines, for example "Signs & Songs".
 - **Extra content**: a closed-caption or hearing-impaired (SDH) stream. It has all the dialogue and more text.
