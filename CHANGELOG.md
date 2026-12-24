@@ -14,6 +14,7 @@
 - `language: no` in a YAML file now gives a clear error. YAML reads `no` as false. Write `language: "no"`.
 - Fix a crash when a title in a configuration file is a number, for example `1917`.
 - plexy now treats the Norwegian codes `no`, `nb`, and `nn` as the same language. The exact code still comes first.
+- plexy now requires trakit 0.7.0. When Plex gives no language, plexy no longer reads "Serbian (Latin)" as Latin American Spanish.
 
 ## 0.3.1
 
