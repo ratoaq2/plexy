@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - plexy is faster. In one test with 100 videos, the time for each video changed from 34 ms to 16 ms. plexy now gets the streams of up to 50 videos in one request. It also reads each different stream title only one time.
 - plexy now skips a video that Plex removes during the run, and shows a warning. Before, plexy stopped with a traceback.
