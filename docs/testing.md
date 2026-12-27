@@ -20,6 +20,9 @@ def test_example(fake_plex: FakePlexFactory) -> None:
 ```
 
 - `fake.gets` and `fake.puts` record each request: the path and the parameters.
+- A request for many videos (`/library/metadata/1,2`) gives the videos that the fake has. If it has none, the
+  fake answers `404`.
+- A search result has no streams, as on a real server. plexy gets them with a second request.
 - A PUT that selects a stream changes the fake data. A second run sees the new selection.
 - The fake does not apply the search filters. A search gives all the items of that section and type. Tests
   check the filters that plexy sends (`fake.searches`). Plex decides what a filter means.
@@ -124,6 +127,7 @@ PLEXY_TEST_CONFIG="<server config>,<test config>" uv run pytest -q --tb=short -m
 - The tests send GET requests only. The session of the capture tool blocks all other requests.
 - The contract test runs the plexy search on the real server. Each request must have a route in `FakePlex`.
   When it fails, plexy or plexapi sends a new request. Add the route to `tests/fakeplex.py`.
+- The batch test checks that one request for many videos gives the same streams as one request for each video.
 - The filter tests check that Plex gives the expected item for each filter that plexy sends. The fake does
   not apply filters, so only these tests check what a filter means.
 

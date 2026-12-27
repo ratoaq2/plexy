@@ -1,8 +1,9 @@
 import typing
 
 import pytest
+from trakit import trakit
 
-from plexy import Criteria, Plex, Preferences, Settings, Title, WatchingPreference
+from plexy import Criteria, Plex, Preferences, Settings, Title, WatchingPreference, api
 from plexy.api import VideoPart
 from tests.builders import audio, part, preferences, video, video_stream
 from tests.builders import subtitle as subtitle_stream
@@ -160,6 +161,77 @@ def test_two_searches_with_answers(fake_plex: FakePlexFactory) -> None:
     assert [r.params.get("title") for r in fake.searches] == ["Movie 1", "Movie 2"]
     assert fake.puts == [subtitle(1, 0)]
     assert changes == 1
+
+
+def test_many_videos_in_each_request(fake_plex: FakePlexFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    # given
+    monkeypatch.setattr(api, "BATCH_SIZE", 2)
+    streams = [audio("ja", 1, selected=True), subtitle_stream("en", 2)]
+    fake = fake_plex(items=[video(part(*streams, part_id=n), rating_key=n) for n in (1, 2, 3)])
+    plex = Plex(Settings(url=URL, token="token"))
+    videos = plex.search(Criteria())
+
+    # when
+    for item in plex.with_streams(videos):
+        item.save_preferences(preferences(WatchingPreference.ORIGINAL, "en"))
+
+    # then
+    paths = [r.path for r in fake.gets if r.path.startswith("/library/metadata/")]
+    assert paths == ["/library/metadata/1,2", "/library/metadata/3"]
+    assert fake.puts == [subtitle(1, 3), subtitle(2, 3), subtitle(3, 3)]
+
+
+@pytest.mark.parametrize("batch_size", [1, 2])
+def test_video_that_plex_no_longer_has(
+    fake_plex: FakePlexFactory, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, batch_size: int
+) -> None:
+    # given
+    monkeypatch.setattr(api, "BATCH_SIZE", batch_size)
+    fake = fake_plex(items=[video(rating_key=1), video(rating_key=2)])
+    plex = Plex(Settings(url=URL, token="token"))
+    videos = plex.search(Criteria())
+    del fake.items["1"]
+
+    # when
+    keys = [item.video.ratingKey for item in plex.with_streams(videos)]
+
+    # then
+    assert keys == [2]
+    assert caplog.messages == ["Skipping videos that Plex no longer has: 1"]
+
+
+def test_same_title_is_read_one_time(fake_plex: FakePlexFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    # given
+    titles: list[str] = []
+
+    def record(title: str, options: dict[str, typing.Any]) -> typing.Any:
+        titles.append(title)
+        return trakit(title, options)
+
+    monkeypatch.setattr(api, "trakit", record)
+    # no other test has this title, so it is not in the cache
+    streams = [audio("ja", 1, extendedDisplayTitle="Japanese (one time)")]
+    fake_plex(items=[video(part(*streams, part_id=n), rating_key=n) for n in (1, 2)])
+
+    # when
+    run(Criteria(), preferences(WatchingPreference.ORIGINAL, "en"))
+
+    # then
+    assert titles == ["Japanese (one time)"]
+
+
+def test_two_searches_that_find_the_same_video(fake_plex: FakePlexFactory) -> None:
+    # given
+    fake = fake_plex("movie_1")
+    fake.answer({"title": "Movie 1"}, [1])
+    criteria = Criteria(titles=[Title.from_string("Movie 1 (2017)"), Title.from_string("Movie 1 (2018)")])
+
+    # when
+    videos = Plex(Settings(url=URL, token="token")).search(criteria)
+
+    # then
+    assert len(fake.searches) == 2
+    assert len(videos) == 1
 
 
 def test_unknown_request_fails(fake_plex: FakePlexFactory) -> None:

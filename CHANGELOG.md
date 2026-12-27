@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- plexy is faster. In one test with 100 videos, the time for each video changed from 34 ms to 16 ms. plexy now gets the streams of up to 50 videos in one request. It also reads each different stream title only one time.
+- plexy now skips a video that Plex removes during the run, and shows a warning. Before, plexy stopped with a traceback.
+- When two `--title` filters find the same video, plexy now counts it one time.
+- plexy now requires trakit 0.7.1. It reads long stream titles faster.
+
 ## 0.5.0
 
 - New configuration keys `audio` and `subtitles`, for users who know more than one language. `audio` is an order of languages, for example the German dub, or else the original audio. `subtitles` gives the subtitles for each audio language. `--language`, `original`, and `dubbed` continue to work. See "More than one language" in the README.

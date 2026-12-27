@@ -62,12 +62,10 @@ def items(config: dict[str, typing.Any]) -> dict[str, Title]:
     return {kind: Title.from_string(values[kind]) for kind in ("movie", "show", "episode")}
 
 
-def search(
-    config: dict[str, typing.Any], *titles: Title, session: typing.Any = None, **options: typing.Any
-) -> list[typing.Any]:
+def search(config: dict[str, typing.Any], *titles: Title, **options: typing.Any) -> list[typing.Any]:
     """Run Plex.search on the real server with a GET-only session. Return the plexapi videos."""
     plex = Plex(Settings(url=config["url"], token=config["token"]))
-    plex._plex = plexapi.server.PlexServer(config["url"], config["token"], session=session or capture.ReadOnlySession())
+    plex._plex = plexapi.server.PlexServer(config["url"], config["token"], session=capture.ReadOnlySession())
     return [video.video for video in plex.search(Criteria(titles=list(titles), **options))]
 
 
@@ -83,15 +81,38 @@ def has_name(title: Title, plex_title: str) -> bool:
 def test_fake_has_each_route(config: dict[str, typing.Any], items: dict[str, Title]) -> None:
     # given
     session = RecordingSession()
+    plex = Plex(Settings(url=config["url"], token=config["token"]))
+    plex._plex = plexapi.server.PlexServer(config["url"], config["token"], session=session)
 
     # when
-    videos = search(config, items["movie"], items["episode"], session=session)
-    for video in videos:
-        video.reload()
+    videos = list(plex.with_streams(plex.search(Criteria(titles=[items["movie"], items["episode"]]))))
 
     # then
     assert videos
     assert [r for r in session.gets if not has_route(r)] == []
+
+
+def test_batch_has_the_streams_of_each_video(config: dict[str, typing.Any], items: dict[str, Title]) -> None:
+    # given
+    plex = Plex(Settings(url=config["url"], token=config["token"]))
+    plex._plex = plexapi.server.PlexServer(config["url"], config["token"], session=capture.ReadOnlySession())
+    videos = plex.search(Criteria(titles=[items["movie"], items["episode"]]))
+
+    # when
+    batch = [item.video for item in plex.with_streams(videos)]
+
+    # then
+    def streams(video: typing.Any) -> list[tuple[int, bool]]:
+        return [
+            (s.id, s.selected)
+            for media in video.media
+            for p in media.parts
+            for s in p.audioStreams() + p.subtitleStreams()
+        ]
+
+    single = [item.video.reload() for item in videos]
+    assert any(streams(video) for video in single)
+    assert {v.ratingKey: streams(v) for v in batch} == {v.ratingKey: streams(v) for v in single}
 
 
 def test_movie(config: dict[str, typing.Any], items: dict[str, Title]) -> None:

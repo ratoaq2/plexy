@@ -398,7 +398,11 @@ def preferences(
         return
 
     progressbar = DebugProgressBar(
-        debug, videos, label="Configuring watching preferences", item_show_func=lambda item: (item and item.title) or ""
+        debug,
+        plex.with_streams(videos),
+        length=len(videos),
+        label="Configuring watching preferences",
+        item_show_func=lambda item: (item and item.title) or "",
     )
     with progressbar as bar:
         for v in bar:

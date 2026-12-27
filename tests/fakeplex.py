@@ -20,7 +20,8 @@ SECTION_TYPES = {"movie": "movie", "episode": "show", "show": "show"}
 STREAM_TYPES = {"audioStreamID": "2", "subtitleStreamID": "3"}
 
 section_re = re.compile(r"^/library/sections/(?P<id>\d+)/(?P<route>all|collections)$")
-metadata_re = re.compile(r"^/library/metadata/(?P<key>\d+)$")
+# one rating key, or many: /library/metadata/1,2,3
+metadata_re = re.compile(r"^/library/metadata/(?P<keys>\d+(?:,\d+)*)$")
 part_re = re.compile(r"^/library/parts/(?P<id>\d+)$")
 # plex.tv gives this answer for a token that is not a plex.tv account token, for example a server token
 PLEX_TV_UNAUTHORIZED = '<errors><error code="1001" message="User could not be authenticated" status="401"/></errors>'
@@ -116,6 +117,9 @@ class FakePlex(requests.Session):
             if parsed.path == "/api/v2/user" and token not in self.accounts:
                 return self._response(str(url), ET.fromstring(PLEX_TV_UNAUTHORIZED), status_code=401)
             return self._response(str(url), self._plex_tv(parsed.path, token))
+        match = metadata_re.match(parsed.path)
+        if match and not self.items.keys() & set(match.group("keys").split(",")):
+            return self._response(str(url), None, status_code=404)
         return self._response(str(url), self._route(parsed.path, params))
 
     def put(self, url: str | bytes, data: typing.Any = None, **kwargs: typing.Any) -> requests.Response:
@@ -149,9 +153,7 @@ class FakePlex(requests.Session):
         if path == "/library/sections":
             return copy.deepcopy(self.sections)
         if match := metadata_re.match(path):
-            if match.group("key") not in self.items:
-                raise AssertionError(f"FakePlex has no item {match.group('key')}")
-            return copy.deepcopy(self.items[match.group("key")])
+            return self._metadata(match.group("keys").split(","))
         if match := section_re.match(path):
             section_id = match.group("id")
             if params.get("includeMeta") == "1":
@@ -160,6 +162,15 @@ class FakePlex(requests.Session):
             if match.group("route") == "all" and params.get("type") in SEARCH_TYPES:
                 return self._search(section_id, params)
         raise AssertionError(f"FakePlex has no route for GET {path} {params}")
+
+    def _metadata(self, keys: list[str]) -> ET.Element:
+        """Return the items. Leave out the keys that the server does not have."""
+        found = [self.items[key] for key in keys if key in self.items]
+        result = copy.deepcopy(found[0])
+        for container in found[1:]:
+            result.extend(copy.deepcopy(list(container)))
+        result.set("size", str(len(found)))
+        return result
 
     def _plex_tv(self, path: str, token: str) -> ET.Element:
         if path == "/api/v2/user":
@@ -197,6 +208,10 @@ class FakePlex(requests.Session):
         result = ET.Element("MediaContainer", size=str(len(keys)), totalSize=str(len(keys)), offset="0")
         result.set("librarySectionID", section_id)
         result.extend(copy.deepcopy(self.items[key][0]) for key in keys)
+        # a real search result has no streams
+        for part in result.iter("Part"):
+            for stream in part.findall("Stream"):
+                part.remove(stream)
         return result
 
     def _select(self, part_id: str, params: dict[str, str]) -> None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import enum
+import functools
 import logging
 import os
 import re
@@ -21,6 +22,9 @@ from plexy.utils import get_expected_languages, get_title
 logger = logging.getLogger(__name__)
 
 UNKNOWN_LANGUAGE = babelfish.Language("und")
+
+# how many videos plexy gets in one request
+BATCH_SIZE = 50
 
 # Norwegian: nb (nob) and nn (nno) have the same base language as no (nor)
 BASE_LANGUAGES = {"nob": "nor", "nno": "nor"}
@@ -273,8 +277,10 @@ class Preferences:
 
 
 class Video:
-    def __init__(self, video: plexapi.video.Video):
+    def __init__(self, video: plexapi.video.Video, has_streams: bool = False):
         self.video = video
+        # a search result has no streams. save_preferences then gets them.
+        self.has_streams = has_streams
 
     @staticmethod
     def accept(video: plexapi.video.Movie | plexapi.video.Episode, criteria: Criteria) -> bool:
@@ -293,8 +299,9 @@ class Video:
     def save_preferences(
         self, preferences: Preferences, original_languages: OriginalLanguages | None = None
     ) -> list[Change]:
-        logger.debug("Retrieving information for %s", self.title)
-        self.video.reload()
+        if not self.has_streams:
+            logger.debug("Retrieving information for %s", self.title)
+            self.video.reload()
         original_language = None
         if (
             original_languages
@@ -324,13 +331,19 @@ class Video:
         return NotImplemented
 
     def __hash__(self) -> int:
-        return hash(tuple(sorted(self.__dict__.items())))
+        return hash(self.video)
 
     def __str__(self) -> str:
         return f"{self.title}"
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} - {self.title}]>"
+
+
+@functools.cache
+def guess(title: str, expected_language: babelfish.Language | None) -> typing.Mapping[str, typing.Any]:
+    """Return what trakit finds in the title. Many streams have the same title, and trakit is slow."""
+    return typing.cast("typing.Mapping[str, typing.Any]", trakit(title, {"expected_language": expected_language}))
 
 
 class Stream:
@@ -358,8 +371,8 @@ class Stream:
     def from_stream(stream: plexapi.media.MediaPartStream) -> Stream:
         title = get_title(stream)
         expected_languages = get_expected_languages(stream)
-        options = {"expected_language": expected_languages[0]} if len(expected_languages) == 1 else {}
-        guessed = trakit(title, options) if title else {}
+        expected_language = expected_languages[0] if len(expected_languages) == 1 else None
+        guessed = guess(title, expected_language) if title else {}
 
         if len(expected_languages) > 1:
             language = expected_languages[0]
@@ -740,4 +753,19 @@ class Plex:
                     logger.debug("Found %d movies in section %s", len(movies), section.title)
                     results.extend([Video(m) for m in movies if Video.accept(m, criteria)])
 
-        return results
+        # two title filters can find the same video
+        return list(dict.fromkeys(results))
+
+    def with_streams(self, videos: list[Video]) -> typing.Iterator[Video]:
+        """Get the streams of the videos, many videos in each request. Leave out a video that Plex no longer has."""
+        for start in range(0, len(videos), BATCH_SIZE):
+            keys = [video.video.ratingKey for video in videos[start : start + BATCH_SIZE]]
+            logger.debug("Retrieving information for %d videos", len(keys))
+            try:
+                items = self.server.fetchItems(keys)
+            except plexapi.exceptions.NotFound:
+                items = []
+            if len(items) < len(keys):
+                logger.warning("Skipping videos that Plex no longer has: %d", len(keys) - len(items))
+            for item in items:
+                yield Video(item, has_streams=True)
