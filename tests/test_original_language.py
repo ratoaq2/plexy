@@ -9,7 +9,7 @@ from requests.adapters import HTTPAdapter
 
 from plexy import Criteria, Plex, Settings, WatchingPreference
 from plexy.original_language import TMDB_URL, OriginalLanguages, tmdb_session
-from tests.builders import audio, part, preferences, show, video, video_stream
+from tests.builders import audio, part, preferences, show, table_preferences, video, video_stream
 from tests.conftest import URL
 from tests.fakeplex import FakePlex, Request
 from tests.faketmdb import Answer, FakeTmdb
@@ -36,7 +36,8 @@ def japanese(part_id: int) -> Request:
 
 def run(tmdb: FakeTmdb, cache: Path | None = None, key: str = KEY, **options: typing.Any) -> None:
     languages = OriginalLanguages(key, str(cache) if cache else None, session=tmdb)
-    prefs = preferences(options.pop("watching_preference", WatchingPreference.ORIGINAL), "en", **options)
+    watching_preference = options.pop("watching_preference", WatchingPreference.ORIGINAL)
+    prefs = preferences(watching_preference, options.pop("language", "en"), **options)
     for item in Plex(Settings(url=URL, token="token")).search(Criteria()):
         item.save_preferences(prefs, languages)
 
@@ -86,25 +87,43 @@ def test_no_tmdb_guid_sends_no_request(fake_plex: FakePlexFactory) -> None:
     assert fake.puts == []
 
 
-@pytest.mark.parametrize(
-    "options",
-    [
-        pytest.param({"watching_preference": WatchingPreference.DUBBED}, id="dubbed"),
-        pytest.param({"keep_selected_audio": True}, id="keep selected audio"),
-    ],
-)
-def test_no_request_when_the_original_language_is_not_used(
-    fake_plex: FakePlexFactory, options: dict[str, typing.Any]
-) -> None:
+def test_no_request_when_the_original_language_is_not_used(fake_plex: FakePlexFactory) -> None:
     # given
     fake_plex(items=[movie(1, "tmdb://11")])
     tmdb = FakeTmdb({"movie/11": "ja"})
 
     # when
-    run(tmdb, **options)
+    run(tmdb, keep_selected_audio=True)
 
     # then
     assert tmdb.paths == []
+
+
+def test_no_request_when_original_is_not_in_the_audio_order(fake_plex: FakePlexFactory) -> None:
+    # given
+    fake_plex(items=[movie(1, "tmdb://11")])
+    tmdb = FakeTmdb({"movie/11": "ja"})
+    languages = OriginalLanguages(KEY, None, session=tmdb)
+
+    # when
+    for item in Plex(Settings(url=URL, token="token")).search(Criteria()):
+        item.save_preferences(table_preferences(["de"], {"*": ["en"]}), languages)
+
+    # then
+    assert tmdb.paths == []
+
+
+def test_dubbed_with_no_dub_uses_tmdb(fake_plex: FakePlexFactory) -> None:
+    # given
+    fake = fake_plex(items=[movie(1, "tmdb://11")])
+    tmdb = FakeTmdb({"movie/11": "ja"})
+
+    # when
+    run(tmdb, watching_preference=WatchingPreference.DUBBED, language="de")
+
+    # then
+    assert tmdb.paths == ["movie/11"]
+    assert fake.puts == [japanese(1)]
 
 
 @pytest.mark.parametrize("answer", ["ja", "xx"])

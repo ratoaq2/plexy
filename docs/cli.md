@@ -23,6 +23,17 @@ YAML needs the `yaml` extra (see `pyproject.toml`). Local `plexy*.{yml,yaml,json
 token or a TMDB key. `.gitignore` ignores them, a pre-commit hook blocks them, and `.claude/settings.json`
 denies Claude Code reads of them. The shell deny rules are best-effort.
 
+## Languages
+
+`select_languages` gives the `audio` and `subtitles` of `Preferences`. It uses the `audio` and `subtitles` keys of
+the config file (`read_languages`). They are not Click options, so it reads them from `ctx.default_map`. When the
+command line has `--language` or the watching preference, it uses that short form and ignores the two keys.
+
+Click does not mark `--language` and the watching preference as required, because the config file can replace them.
+`select_languages` raises `click.MissingParameter`, with the same message as Click.
+
+An error for a YAML file shows only the line number. The text of the line can contain a secret.
+
 ## Secrets
 
 `SECRET_ENVVARS` in `plexy/cli.py` maps the secret config keys (`token`, `tmdb_key`) to their env vars. Click

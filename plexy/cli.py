@@ -28,6 +28,7 @@ from plexy import (
     __url__,
     __version__,
 )
+from plexy.api import AudioOrder, SubtitleTable, expand_watching_preference
 
 logger = logging.getLogger(__title__)
 
@@ -139,7 +140,15 @@ def read_config(config: str) -> typing.Any:
         elif config.endswith(".yml") or config.endswith(".yaml"):
             import yaml
 
-            return yaml.safe_load(f) or {}
+            try:
+                return yaml.safe_load(f) or {}
+            except yaml.YAMLError as e:
+                # not the text of the error: it can show the token
+                mark = getattr(e, "problem_mark", None)
+                line = f" See line {mark.line + 1}." if mark else ""
+                raise click.UsageError(
+                    f'{config} is not valid YAML.{line} If you use the key *, write it as "*".'
+                ) from None
         else:
             raise click.BadParameter(f"Invalid config file {config}")
 
@@ -188,13 +197,73 @@ def secret_source(ctx: click.Context, key: str) -> str:
     return "config file"
 
 
+def to_language(key: str, value: typing.Any) -> babelfish.Language:
+    try:
+        return LANGUAGE.convert(value, None, None)
+    except click.BadParameter as e:
+        message = f'{e.message}. Use a code such as en or pt-BR. See docs/usage.md for original, none, and "no".'
+        raise click.BadParameter(message, param_hint=f"'{key}'") from None
+
+
+def read_languages(config: typing.Mapping[str, typing.Any]) -> tuple[AudioOrder, SubtitleTable]:
+    """Read `audio` and `subtitles` of the config file. See docs/usage.md."""
+
+    def to_list(value: typing.Any) -> list[typing.Any]:
+        return value if isinstance(value, list) else [value]
+
+    table = config.get("subtitles")
+    if not config.get("audio") or not isinstance(table, dict) or "*" not in table:
+        raise click.UsageError(
+            "The config file needs audio and subtitles together. "
+            'subtitles needs one line for each audio language, and the line "*" for all other audio.'
+        )
+
+    audio: AudioOrder = [
+        WatchingPreference.ORIGINAL if value == "original" else to_language("audio", value)
+        for value in to_list(config["audio"])
+    ]
+    subtitles: SubtitleTable = {}
+    for key, line in table.items():
+        audio_language = None if key == "*" else to_language("subtitles", key)
+        values = [] if line == "none" else to_list(line)
+        subtitles[audio_language] = [to_language("subtitles", value) for value in values]
+
+    return audio, subtitles
+
+
+def select_languages(
+    ctx: click.Context,
+    watching_preference: WatchingPreference | None,
+    language: babelfish.Language | None,
+    force_subtitles: bool,
+) -> tuple[AudioOrder, SubtitleTable]:
+    """Use `audio` and `subtitles` of the config file, unless the command line gives the language or the preference."""
+    config = ctx.default_map or {}
+    on_command_line = ParameterSource.COMMANDLINE in (
+        ctx.get_parameter_source("language"),
+        ctx.get_parameter_source("watching_preference"),
+    )
+    if not on_command_line and ("audio" in config or "subtitles" in config):
+        if language is not None or watching_preference is not None or force_subtitles:
+            raise click.UsageError(
+                "Remove language, watching_preference, and force_subtitles, or remove audio and subtitles."
+            )
+        return read_languages(config)
+
+    if language is None or watching_preference is None:
+        missing = "watching_preference" if watching_preference is None else "language"
+        raise click.MissingParameter(ctx=ctx, param=next(p for p in ctx.command.params if p.name == missing))
+
+    return expand_watching_preference(watching_preference, language, force_subtitles)
+
+
 @click.group(context_settings={"max_content_width": 100}, epilog=f"Suggestions and bug reports: {__url__}")
 @click.option("-u", "--url", required=True, help="Plex server address, e.g.: http://myserver:32400")
 @click.option("-t", "--token", required=True, envvar=SECRET_ENVVARS["token"], help="Plex token.")
 @click.option(
     "--tmdb-key",
     envvar=SECRET_ENVVARS["tmdb_key"],
-    help="TMDB read access token or API key. The original preference then gets the original language from TMDB.",
+    help="TMDB read access token or API key. plexy then gets the original language from TMDB.",
 )
 @click.option(
     "--user",
@@ -239,7 +308,6 @@ def plexy(ctx: click.Context, url: str, token: str, tmdb_key: str | None, user: 
     "-l",
     "--language",
     type=LANGUAGE,
-    required=True,
     help="Desired watching language as IETF code, e.g.: en, pt-BR.",
 )
 @click.option("-a", "--audio-codec", type=AUDIO_CODEC, multiple=True, help="Accepted audio codec.")
@@ -262,20 +330,20 @@ def plexy(ctx: click.Context, url: str, token: str, tmdb_key: str | None, user: 
     help="Select subtitles, even when the audio already matches the desired language.",
 )
 @click.option("--debug", is_flag=True, help="Print useful information for debugging and for reporting bugs.")
-@click.argument("watching-preference", required=True, type=WATCHING_PREFERENCE, nargs=1)
-@click.pass_obj
+@click.argument("watching-preference", required=False, type=WATCHING_PREFERENCE, nargs=1, metavar="{original|dubbed}")
+@click.pass_context
 def preferences(
-    settings: Settings,
+    ctx: click.Context,
     library: tuple[str],
     title: tuple[Title],
-    language: babelfish.Language,
+    language: babelfish.Language | None,
     audio_codec: tuple[str],
     excluded_audio_codec: tuple[str],
     subtitle_codec: tuple[str],
     excluded_subtitle_codec: tuple[str],
     newer_than: str | None,
     older_than: str | None,
-    watching_preference: WatchingPreference,
+    watching_preference: WatchingPreference | None,
     full_summary: bool,
     skip_watching: bool,
     keep_selected_audio: bool,
@@ -288,22 +356,24 @@ def preferences(
     \b
     Dubbed prefers an audio track with the desired language.
     Original prefers the original audio and an additional subtitle track if the audio is not in the desired language.
+
+    For more than one language, use audio and subtitles in the config file.
     """
     handler = logging.StreamHandler()
     handler.setFormatter(logging.Formatter(logging.BASIC_FORMAT))
     logger.addHandler(handler)
     logger.setLevel(logging.DEBUG if debug else logging.INFO)
 
+    audio, subtitles = select_languages(ctx, watching_preference, language, force_subtitles)
     prefs = Preferences(
-        watching_preference=watching_preference,
-        language=language,
+        audio=audio,
+        subtitles=subtitles,
         audio_codecs=set(audio_codec),
         excluded_audio_codecs=set(excluded_audio_codec),
         subtitle_codecs=set(subtitle_codec),
         excluded_subtitle_codecs=set(excluded_subtitle_codec),
         keep_selected_audio=keep_selected_audio,
         keep_selected_subtitle=keep_selected_subtitle,
-        force_subtitles=force_subtitles,
     )
     criteria = Criteria(
         libraries=list(library),
@@ -313,7 +383,7 @@ def preferences(
         skip_watching=skip_watching,
     )
 
-    plex = Plex(settings)
+    plex = Plex(ctx.obj)
     try:
         videos = plex.search(criteria)
     except Error as e:

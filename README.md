@@ -28,6 +28,9 @@ and a watching preference:
 | `original` | The original audio. | Your language, if the audio is not in your language. |
 | `dubbed` | Your language, or else the original audio. | Your language, if the audio is not in your language. |
 
+If you know more than one language, you can give an order for the audio, and the subtitles for each audio
+language. See [More than one language](#more-than-one-language).
+
 plexy does not select a subtitle track in another language. If no track is in your language, plexy uses a
 track with an unknown language. If there is no such track, plexy selects no subtitles.
 
@@ -154,7 +157,7 @@ These are the options of `plexy preferences`. The last argument is the watching 
 
 | Option | What it does |
 | --- | --- |
-| `-l`, `--language` | Your language, for example `en` or `pt-BR`. Required. |
+| `-l`, `--language` | Your language, for example `en` or `pt-BR`. Required, except with `audio` and `subtitles` in a [configuration file](#more-than-one-language). |
 | `-t`, `--title` | Only this movie, show, season, or episode, for example `The Matrix (1999)` or `The Boys s2`. You can use it more than one time. |
 | `-L`, `--library` | Only this library, for example `Movies`. You can use it more than one time. |
 | `-n`, `--newer-than` | Only the titles added in this time, for example `12h` or `1w2d`. |
@@ -203,6 +206,39 @@ plexy reads a file in your user configuration folder, `plexy.yml` in the current
 `--config` option. An option on the command line replaces the value in the file. For the order and the
 folders, see [Configuration file](docs/usage.md#configuration-file).
 
+### More than one language
+
+In a configuration file, use `audio` and `subtitles` in place of `language` and `watching_preference`:
+
+- `audio`: what you want to hear, in order. `original` is the original audio.
+- `subtitles`: what you want to read, in order, for each audio language. `none` is no subtitles. The line `"*"`
+  is all other audio, and is necessary.
+
+This user always wants the original audio, and knows Portuguese, English, and some German:
+
+```yaml
+preferences:
+  audio: [original]
+  subtitles:
+    pt: none
+    en: [pt-BR]
+    "*": [pt-BR, en, de]
+```
+
+This user wants the German dub, or else the original audio with English subtitles:
+
+```yaml
+preferences:
+  audio: [de, original]
+  subtitles:
+    de: none
+    en: none
+    "*": [en]
+```
+
+For the rules, see
+[Audio order, and subtitles for each audio language](docs/usage.md#audio-order-and-subtitles-for-each-audio-language).
+
 ### More than one Plex user
 
 plexy changes the tracks for one Plex user at a time. There are two methods to select the user.
@@ -226,7 +262,7 @@ For the details, see [More than one Plex user](docs/usage.md#more-than-one-plex-
 
 ### Original language from TMDB
 
-For `original`, plexy finds the original language in the media file: the language of the default video track,
+plexy finds the original language in the media file: the language of the default video track,
 or else of the default audio track. Some files have a default track in a dubbed language. For a better
 result, add a free [TMDB](https://www.themoviedb.org/) key to your configuration file:
 
@@ -244,7 +280,8 @@ plexy sorts the tracks with rules, for example a normal track before an SDH trac
 
 **Why did plexy remove my subtitles?**
 plexy removes the subtitles when the audio is in your language. To select subtitles also in this case, use
-`--force-subtitles`. plexy also removes subtitles in another language when no subtitle track is in your
+`--force-subtitles`. With `audio` and `subtitles` in a configuration file, change the line of that language, for
+example `de: [de]`. plexy also removes subtitles in another language when no subtitle track is in your
 language. To keep the subtitles that you selected, use `--keep-selected-subtitle`.
 
 **Does plexy change the tracks for all the users of my Plex server?**

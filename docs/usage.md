@@ -42,8 +42,8 @@ Usage: plexy [OPTIONS] COMMAND [ARGS]...
 Options:
   -u, --url TEXT    Plex server address, e.g.: http://myserver:32400  [required]
   -t, --token TEXT  Plex token.  [required]
-  --tmdb-key TEXT   TMDB read access token or API key. The original preference then gets the
-                    original language from TMDB.
+  --tmdb-key TEXT   TMDB read access token or API key. plexy then gets the original language from
+                    TMDB.
   --user TEXT       Plex user to set the preferences for: a username, an email, or a display name.
                     Needs the token of the server admin, or the Plex account token of this user.
   --config PATH     Path to the config file.
@@ -65,13 +65,14 @@ Usage: plexy preferences [OPTIONS] {original|dubbed}
   Dubbed prefers an audio track with the desired language.
   Original prefers the original audio and an additional subtitle track if the audio is not in the desired language.
 
+  For more than one language, use audio and subtitles in the config file.
+
 Options:
   -L, --library TEXT              Library to be used. e.g: Movies, Shows.
   -t, --title TITLE               Filter for titles in your library. It could refer to a movie, a
                                   show, a season or an episode. e.g: Avatar, The Matrix (1999),
                                   The Boys s2, Chernobyl s01e03, Game of Thrones (2011) s03e09
   -l, --language LANGUAGE         Desired watching language as IETF code, e.g.: en, pt-BR.
-                                  [required]
   -a, --audio-codec [dca|aac|opus|ac3|eac3|truehd|flac|mp2|mp3|vorbis|pcm|unknown]
                                   Accepted audio codec.
   -A, --excluded-audio-codec [dca|aac|opus|ac3|eac3|truehd|flac|mp2|mp3|vorbis|pcm|unknown]
@@ -129,6 +130,63 @@ With this file, this command is sufficient:
 ```bash
 plexy preferences
 ```
+
+### Audio order, and subtitles for each audio language
+
+`language` and `watching_preference` are for one language. If you know more than one language, use the keys
+`audio` and `subtitles` in place of them:
+
+- `audio`: what you want to hear, in order. A list of languages and the word `original`.
+- `subtitles`: what you want to read, for each audio language. The line `"*"` is all other audio.
+
+plexy selects the first language of the list that is available. `none` means no subtitles.
+
+**Always the original audio.** Portuguese is my first language. I also know English, and some German:
+
+```yaml
+preferences:
+  audio: [original]
+  subtitles:
+    pt: none
+    en: [pt-BR]
+    "*": [pt-BR, en, de]
+```
+
+| Audio | Subtitles: the first that is available |
+| --- | --- |
+| Portuguese | none |
+| English | Brazilian Portuguese, or else none |
+| All other audio | Brazilian Portuguese, English, German, or else none |
+
+**German dub, or else the original audio with English subtitles.** German and English audio need no subtitles:
+
+```yaml
+preferences:
+  audio: [de, original]
+  subtitles:
+    de: none
+    en: none
+    "*": [en]
+```
+
+**Subtitles also in my own language.** To read German subtitles with German audio, change one line of the last
+example:
+
+```yaml
+    de: [de]
+```
+
+Rules:
+
+- The line `"*"` is necessary. YAML needs the quotes. `"no"` (Norwegian) needs them too.
+- `pt` is all Portuguese audio. `pt-BR` is only Brazilian Portuguese audio. Many files have only `pt`, so `pt` is
+  usually the better line. If two lines match, plexy uses the more specific line.
+- A full subtitle track comes before a forced track, also when it is in a later language of the list.
+- If no track is in a language of the list, plexy uses a track with an unknown language, or else none.
+- These keys work only in a configuration file. `language`, `watching_preference`, and `force_subtitles` do not
+  work together with them.
+- If you give `--language`, `original`, or `dubbed` on the command line, plexy ignores `audio` and `subtitles`.
+  Then `--language` and `original` or `dubbed` are both necessary.
 
 ### File order
 
@@ -236,7 +294,7 @@ signed in to the Plex account of the admin.
 
 ## Original language from TMDB
 
-With a TMDB key, `original` gets the original language of each movie and show from
+With a TMDB key, plexy gets the original language of each movie and show from
 [TMDB](https://www.themoviedb.org/). Without a key, plexy finds the original language in the media file. Some
 files have a default track in a dubbed language. Then the result is not correct.
 
