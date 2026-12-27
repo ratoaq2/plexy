@@ -42,8 +42,8 @@ Usage: plexy [OPTIONS] COMMAND [ARGS]...
 Options:
   -u, --url TEXT    Plex server address, e.g.: http://myserver:32400  [required]
   -t, --token TEXT  Plex token.  [required]
-  --tmdb-key TEXT   TMDB read access token or API key. The original preference then gets the
-                    original language from TMDB.
+  --tmdb-key TEXT   TMDB read access token or API key. plexy then gets the original language from
+                    TMDB.
   --user TEXT       Plex user to set the preferences for: a username, an email, or a display name.
                     Needs the token of the server admin, or the Plex account token of this user.
   --config PATH     Path to the config file.
@@ -236,7 +236,7 @@ signed in to the Plex account of the admin.
 
 ## Original language from TMDB
 
-With a TMDB key, `original` gets the original language of each movie and show from
+With a TMDB key, plexy gets the original language of each movie and show from
 [TMDB](https://www.themoviedb.org/). Without a key, plexy finds the original language in the media file. Some
 files have a default track in a dubbed language. Then the result is not correct.
 

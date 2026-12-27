@@ -6,7 +6,7 @@ selection to the Plex server. The code is in `plexy/api.py` (`VideoPart`).
 ## Watching preference
 
 - `dubbed`: select the best audio stream for the desired language. If no available audio stream has the
-  same base language, select the audio as for `original`, but without TMDB. The available streams are the
+  same base language, select the audio as for `original`. The available streams are the
   streams that are left after step 2 of "Audio and subtitle".
 - `original`: select the best audio stream for the original language. plexy finds the original language in
   this order:

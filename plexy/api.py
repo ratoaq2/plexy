@@ -270,11 +270,7 @@ class Video:
         logger.debug("Retrieving information for %s", self.title)
         self.video.reload()
         original_language = None
-        if (
-            original_languages
-            and preferences.watching_preference == WatchingPreference.ORIGINAL
-            and not preferences.keep_selected_audio
-        ):
+        if original_languages and not preferences.keep_selected_audio:
             original_language = original_languages.get(
                 typing.cast("plexapi.video.Movie | plexapi.video.Episode", self.video)
             )

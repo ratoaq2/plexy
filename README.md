@@ -226,7 +226,7 @@ For the details, see [More than one Plex user](docs/usage.md#more-than-one-plex-
 
 ### Original language from TMDB
 
-For `original`, plexy finds the original language in the media file: the language of the default video track,
+plexy finds the original language in the media file: the language of the default video track,
 or else of the default audio track. Some files have a default track in a dubbed language. For a better
 result, add a free [TMDB](https://www.themoviedb.org/) key to your configuration file:
 

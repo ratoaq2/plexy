@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `dubbed` now uses TMDB to find the original audio when there is no dub. Before, only `original` used it. This needs a TMDB key.
+
 ## 0.4.0
 
 - plexy no longer selects a subtitle in another language. When no subtitle is in your language, plexy removes the subtitle selection. plexy can still select a subtitle with an unknown language. To keep the subtitle that you selected, use `--keep-selected-subtitle`.

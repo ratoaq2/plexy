@@ -194,7 +194,7 @@ def secret_source(ctx: click.Context, key: str) -> str:
 @click.option(
     "--tmdb-key",
     envvar=SECRET_ENVVARS["tmdb_key"],
-    help="TMDB read access token or API key. The original preference then gets the original language from TMDB.",
+    help="TMDB read access token or API key. plexy then gets the original language from TMDB.",
 )
 @click.option(
     "--user",
