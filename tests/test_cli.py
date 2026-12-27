@@ -53,7 +53,7 @@ def invoke(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Invoke:
 def test_summary(invoke: Invoke, fake_plex: FakePlexFactory, items: int, expected: str) -> None:
     # given
     streams = [audio("ja", 1, selected=True), audio("en", 2)]
-    fake_plex(items=[video(part(*streams, part_id=n), rating_key=n) for n in range(1, items + 1)])
+    fake = fake_plex(items=[video(part(*streams, part_id=n), rating_key=n) for n in range(1, items + 1)])
 
     # when
     result = invoke(*SERVER, "preferences", "-l", "en", "dubbed")
@@ -61,6 +61,8 @@ def test_summary(invoke: Invoke, fake_plex: FakePlexFactory, items: int, expecte
     # then
     assert result.exit_code == 0, result.output
     assert expected in result.output
+    # one request gets the streams of all the videos
+    assert len([r for r in fake.gets if r.path.startswith("/library/metadata/")]) == 1
 
 
 @pytest.mark.parametrize(
