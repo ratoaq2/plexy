@@ -599,7 +599,7 @@ requires-dist = [
     { name = "plexapi", specifier = ">=4.18.1" },
     { name = "pyyaml", marker = "extra == 'yaml'", specifier = ">=6.0" },
     { name = "requests", specifier = ">=2.32" },
-    { name = "trakit", specifier = ">=0.7.0" },
+    { name = "trakit", specifier = ">=0.7.1" },
 ]
 provides-extras = ["yaml"]
 
@@ -801,15 +801,15 @@ wheels = [
 
 [[package]]
 name = "trakit"
-version = "0.7.0"
+version = "0.7.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "babelfish" },
     { name = "rebulk" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2b/5f/665c054a293f7e5c77bb9fa0ca2407091b1228edc154bf8cd6ab0f25f280/trakit-0.7.0.tar.gz", hash = "sha256:a6ea40d466683af5836e9e73f3326563edd8a56e0d25801e3a8b7ce8fad6e16f", size = 48854, upload-time = "2026-12-24T14:40:04.955Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/ec/07ebeeed4aa0c5b65c1be3a8a85b209e37bdf65601a9f3d63c46fbb0162b/trakit-0.7.1.tar.gz", hash = "sha256:43e53b52a678ae996a76302be126c0ad93036254edc9c535a8d740d38767cc70", size = 49207, upload-time = "2026-12-26T17:02:46.366Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/39/94/80561b96a2a71184d80f938f9c94828ed75edb993fc9b146a29d09fa36f8/trakit-0.7.0-py3-none-any.whl", hash = "sha256:2d48f6ea421b29b233c660a5cef60ff8624d3f85860e347425f5e033f599bb1c", size = 25243, upload-time = "2026-12-24T14:40:04.227Z" },
+    { url = "https://files.pythonhosted.org/packages/66/25/a8b5f59aefb2d11a2d8d953740b953da1c86cedb96c3f04672352f065536/trakit-0.7.1-py3-none-any.whl", hash = "sha256:95aab5eae1ccfc81f880f0b88ce6cd05da9191a691601367c40a89da165aa9d0", size = 25306, upload-time = "2026-12-26T17:02:45.652Z" },
 ]
 
 [[package]]
