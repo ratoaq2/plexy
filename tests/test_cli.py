@@ -468,3 +468,99 @@ def test_no_user_sends_no_plex_tv_request(invoke: Invoke, fake_plex: FakePlexFac
     # then
     assert result.exit_code == 0, result.output
     assert fake.plex_tv_requests == []
+
+
+TABLE = {"audio": ["original"], "subtitles": {"en": "none", "*": ["pt-BR", "de"]}}
+
+
+@pytest.fixture
+def japanese_movie(fake_plex: FakePlexFactory) -> FakePlex:
+    """A Japanese movie with an English dub, and with English and German subtitles."""
+    streams = [video_stream("ja"), audio("ja", 1, selected=True), audio("en", 2), subtitle("en", 3), subtitle("de", 4)]
+    return fake_plex(items=[video(part(*streams))])
+
+
+@pytest.mark.parametrize(
+    "prefs",
+    [
+        pytest.param(TABLE, id="lists"),
+        pytest.param({"audio": "original", "subtitles": {"*": "de"}}, id="one value in place of a list"),
+        pytest.param({"audio": ["fr", "original"], "subtitles": {"ja": ["de"], "*": "none"}}, id="audio order"),
+    ],
+)
+def test_audio_and_subtitles(invoke: Invoke, japanese_movie: FakePlex, prefs: dict[str, typing.Any]) -> None:
+    # when
+    result = invoke(*SERVER, "preferences", "--full-summary", files={"plexy.json": {"preferences": prefs}})
+
+    # then
+    assert result.exit_code == 0, result.output
+    assert "changed from no subtitles to de: German" in result.output
+
+
+def test_audio_and_subtitles_in_yaml(invoke: Invoke, japanese_movie: FakePlex, tmp_path: Path) -> None:
+    # given
+    text = 'preferences:\n  audio: [original]\n  subtitles:\n    en: none\n    "*": [pt-BR, de]\n'
+    (tmp_path / "plexy.yml").write_text(text, encoding="utf-8")
+
+    # when
+    result = invoke(*SERVER, "preferences", "--full-summary")
+
+    # then
+    assert result.exit_code == 0, result.output
+    assert "changed from no subtitles to de: German" in result.output
+
+
+def test_command_line_replaces_audio_and_subtitles(invoke: Invoke, japanese_movie: FakePlex) -> None:
+    # given
+    args = ["--full-summary", "--force-subtitles", "-l", "en", "dubbed"]
+
+    # when
+    result = invoke(*SERVER, "preferences", *args, files={"plexy.json": {"preferences": TABLE}})
+
+    # then
+    assert result.exit_code == 0, result.output
+    assert "changed audio from ja: Japanese to en: English" in result.output
+    assert "changed from no subtitles to en: English" in result.output
+
+
+@pytest.mark.parametrize(
+    ("args", "prefs", "expected"),
+    [
+        pytest.param([], {"audio": ["original"]}, "needs audio and subtitles", id="no subtitles"),
+        pytest.param([], {"subtitles": {"*": ["en"]}}, "needs audio and subtitles", id="no audio"),
+        pytest.param([], TABLE | {"subtitles": ["en"]}, "one line for each audio language", id="not a table"),
+        pytest.param([], TABLE | {"subtitles": {"en": "none"}}, 'the line "*"', id="no line for other audio"),
+        pytest.param([], TABLE | {"audio": ["xx-YY"]}, "'audio': xx-YY is not a valid language", id="audio"),
+        pytest.param([], TABLE | {"subtitles": {"*": ["xx-YY"]}}, "'subtitles': xx-YY is not", id="subtitle language"),
+        pytest.param([], TABLE | {"subtitles": {"*": ["none"]}}, "original, none, and", id="none in a list"),
+        pytest.param([], TABLE | {"subtitles": {"xx-YY": "en", "*": "en"}}, "'subtitles': xx-YY is not", id="line"),
+        pytest.param([], TABLE | {"language": "en"}, "or remove audio and subtitles", id="both forms"),
+        pytest.param(["--force-subtitles"], TABLE, "or remove audio and subtitles", id="force subtitles"),
+        pytest.param(["original"], TABLE, "Missing option '-l' / '--language'", id="no language"),
+        pytest.param(["-l", "en"], TABLE, "Missing argument '{original|dubbed}'", id="no watching preference"),
+    ],
+)
+def test_audio_and_subtitles_error(
+    invoke: Invoke, japanese_movie: FakePlex, args: list[str], prefs: dict[str, typing.Any], expected: str
+) -> None:
+    # when
+    result = invoke(*SERVER, "preferences", *args, files={"plexy.json": {"preferences": prefs}})
+
+    # then
+    assert result.exit_code == 2
+    assert expected in " ".join(result.output.split())
+    assert japanese_movie.puts == []
+
+
+def test_yaml_error_does_not_show_the_token(invoke: Invoke, tmp_path: Path) -> None:
+    # given
+    text = "url: http://localhost\npreferences:\n  subtitles: {*: [en], token: secret}\n"
+    (tmp_path / "plexy.yml").write_text(text, encoding="utf-8")
+
+    # when
+    result = invoke("preferences")
+
+    # then
+    assert result.exit_code == 2
+    assert "is not valid YAML. See line 3." in result.output
+    assert "secret" not in result.output

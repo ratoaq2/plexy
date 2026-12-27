@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+- New configuration keys `audio` and `subtitles`, for users who know more than one language. `audio` is an order of languages, for example the German dub, or else the original audio. `subtitles` gives the subtitles for each audio language. `--language`, `original`, and `dubbed` continue to work. See "More than one language" in the README.
 - `dubbed` now uses TMDB to find the original audio when there is no dub. Before, only `original` used it. This needs a TMDB key.
+- A YAML file that is not valid now gives a clear error with the line number. Before, plexy stopped with a traceback.
+- For Python scripts: `Preferences` now has `audio` and `subtitles` in place of `watching_preference`, `language`, and `force_subtitles`.
 
 ## 0.4.0
 

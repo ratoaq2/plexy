@@ -10,6 +10,8 @@ import babelfish
 import plexapi.media
 
 from plexy import Preferences, WatchingPreference
+from plexy.api import AudioOrder, SubtitleTable, expand_watching_preference
+from plexy.cli import read_languages
 
 STREAM_TYPES = {"video": "1", "audio": "2", "subtitle": "3"}
 
@@ -116,7 +118,20 @@ def media_part(elem: ET.Element) -> plexapi.media.MediaPart:
     return plexapi.media.MediaPart(None, elem.find("Media/Part"), initpath=elem.get("key"))
 
 
-def preferences(watching_preference: WatchingPreference, language: str, **options: typing.Any) -> Preferences:
+def preferences(
+    watching_preference: WatchingPreference, language: str, force_subtitles: bool = False, **options: typing.Any
+) -> Preferences:
+    """Return the preferences for one language, as the command line gives them."""
+    languages = expand_watching_preference(watching_preference, babelfish.Language.fromietf(language), force_subtitles)
+    return build_preferences(*languages, **options)
+
+
+def table_preferences(audio: list[str], subtitles: dict[str, typing.Any], **options: typing.Any) -> Preferences:
+    """Return the preferences for an audio order and a subtitle table, as the config file gives them."""
+    return build_preferences(*read_languages({"audio": audio, "subtitles": subtitles}), **options)
+
+
+def build_preferences(audio: AudioOrder, subtitles: SubtitleTable, **options: typing.Any) -> Preferences:
     values: dict[str, typing.Any] = {
         "audio_codecs": set(),
         "excluded_audio_codecs": set(),
@@ -124,9 +139,5 @@ def preferences(watching_preference: WatchingPreference, language: str, **option
         "excluded_subtitle_codecs": set(),
         "keep_selected_audio": False,
         "keep_selected_subtitle": False,
-        "force_subtitles": False,
     }
-    values.update(options)
-    return Preferences(
-        watching_preference=watching_preference, language=babelfish.Language.fromietf(language), **values
-    )
+    return Preferences(audio, subtitles, **(values | options))

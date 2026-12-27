@@ -3,22 +3,33 @@
 plexy selects one audio stream and one subtitle stream (or no subtitle) for each media part. It writes the
 selection to the Plex server. The code is in `plexy/api.py` (`VideoPart`).
 
-## Watching preference
+## Languages
 
-- `dubbed`: select the best audio stream for the desired language. If no available audio stream has the
-  same base language, select the audio as for `original`. The available streams are the
-  streams that are left after step 2 of "Audio and subtitle".
-- `original`: select the best audio stream for the original language. plexy finds the original language in
-  this order:
-  1. TMDB, when the user gives a TMDB key and an audio stream has the TMDB language (see below).
-  2. The language of the default video stream.
-  3. The language of the default audio stream.
+`Preferences` has two values that select the languages:
 
-  TMDB gives only the base language, with no country. When the language of step 2 or 3 has the same base
-  language, plexy uses it. For example, TMDB gives `en` and the video stream is `en-US`: the target is `en-US`.
+- `audio`: what the user wants to hear, in order. A list of languages and `original`.
+- `subtitles`: what the user wants to read, in order, for each audio language. The key `None` (`"*"` in the
+  config file) is all other audio. An empty list (`none` in the config file) is no subtitles.
 
-When no step gives a language, or when no available audio stream has the original language, plexy keeps the
-current audio selection. If there is no selection, or if it is not available, plexy uses the rank.
+The config file gives them directly. `--language` and the watching preference are a short form
+(`expand_watching_preference`):
+
+| Short form | `audio` | `subtitles` |
+| --- | --- | --- |
+| `--language X original` | `[original]` | `X: none`, `"*": [X]` |
+| `--language X dubbed` | `[X, original]` | `X: none`, `"*": [X]` |
+| With `--force-subtitles` | no change | `"*": [X]` |
+
+### Original language
+
+For `original`, plexy finds the original language in this order:
+
+1. TMDB, when the user gives a TMDB key and an audio stream has the TMDB language (see below).
+2. The language of the default video stream.
+3. The language of the default audio stream.
+
+TMDB gives only the base language, with no country. When the language of step 2 or 3 has the same base
+language, plexy uses it. For example, TMDB gives `en` and the video stream is `en-US`: the target is `en-US`.
 
 ## Original language from TMDB
 
@@ -39,15 +50,23 @@ show of an episode. Then it gets `original_language` from the TMDB API.
 1. Remove the streams that the codec options exclude. If the user gives codecs, keep only those codecs.
    If no stream is left, keep the current selection.
 2. For audio, remove the commentary and audio description streams when there is another stream in any language.
-3. For audio, if no stream that is left has the target language, keep the current selection if it is available.
-   Otherwise, sort the streams that are left by rank (see below) and select the first.
-4. If the language of the selected audio does not match the desired language (see "Rank of the streams"),
-   or the user forces subtitles, select the best subtitle stream for the desired language. Otherwise, remove
-   the subtitle selection.
+3. For audio, read the `audio` list in order. Use the first entry that has a stream with the same base language,
+   and select the best stream by rank (see below). If no entry has a stream, keep the current selection if it is
+   available. Otherwise, select the first stream by rank. The target is then the original language if `original`
+   is in the list, or else an unknown language.
+4. For subtitles, find the languages for the selected audio. Use the key of `subtitles` that the audio language
+   matches (see "Rank of the streams"). If two keys match, the more specific key wins. If no key matches, use
+   `"*"`. If the list is empty, remove the subtitle selection.
+5. For subtitles, select the first of these streams. In one language, the rank decides:
+   1. A full stream, in the order of the languages.
+   2. A stream with missing content, in the order of the languages.
+   3. A stream with an unknown language.
 
-plexy does not select a subtitle stream in another base language. A stream with an unknown language comes after
-all the streams in the desired base language. If the codec options leave only streams in another base language,
-plexy removes the subtitle selection. If they leave no stream, plexy keeps it (step 1).
+For example, with `[pt-BR, en]`, a full `en` stream comes before a forced `pt-BR` stream. A `pt-PT` stream comes
+before an `en` stream, because it has the same base language as `pt-BR`.
+
+plexy does not select a subtitle stream in a base language that is not in the list. If the codec options leave
+only such streams, plexy removes the subtitle selection. If they leave no stream, plexy keeps it (step 1).
 
 The "keep selected" options keep the current audio or subtitle selection. If no subtitle is selected,
 `--keep-selected-subtitle` has no effect.
@@ -58,9 +77,8 @@ plexy sorts the streams by rank and selects the first. The code is `VideoPart.__
 
 ### Terms
 
-- **Target**: the language that plexy looks for. For subtitles, it is `--language`. For `original` audio, it is
-  the original language. For `dubbed` audio, it is `--language` if an available audio stream has the same base
-  language. If not, it is the original language.
+- **Target**: the language that plexy looks for. It is an entry of the `audio` list or of the subtitle
+  languages. For `original`, it is the original language.
 - **Parts of a language**: a base language (`alpha3`), and an optional script and country. `en` has only a
   base language. `pt-BR` has a country. `zh-Hant` has a script. `zh-TW-Hant` has both. The Norwegian codes
   `no`, `nb`, and `nn` are the same base language.
@@ -134,10 +152,9 @@ match with the target decides. Extra content decides only between streams in the
 Limit: with `en`, the country of the stream has no effect. Between `en-US` and `en-GB`, the lower index wins.
 To get `en-US` first, type `en-US`. Then an `en-US` SDH stream comes before an `en-GB` normal stream.
 
-### Audio in the desired language
+### Audio language of the subtitles
 
-`save_preferences` uses the same rule for the subtitle step (see "Audio and subtitle", step 4). The audio is
-in the desired language when its language matches `--language`. With `--language en`, `en-US` audio matches.
-plexy then removes the subtitle selection, unless the user forces subtitles.
+The keys of `subtitles` use the same rule. The key `en` matches `en-US` audio. So with `--language en`, plexy
+removes the subtitle selection for `en-US` audio, unless the user forces subtitles.
 
 When you change this order, add a test for the new case in `tests/test_rank.py`.

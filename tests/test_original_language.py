@@ -9,7 +9,7 @@ from requests.adapters import HTTPAdapter
 
 from plexy import Criteria, Plex, Settings, WatchingPreference
 from plexy.original_language import TMDB_URL, OriginalLanguages, tmdb_session
-from tests.builders import audio, part, preferences, show, video, video_stream
+from tests.builders import audio, part, preferences, show, table_preferences, video, video_stream
 from tests.conftest import URL
 from tests.fakeplex import FakePlex, Request
 from tests.faketmdb import Answer, FakeTmdb
@@ -94,6 +94,20 @@ def test_no_request_when_the_original_language_is_not_used(fake_plex: FakePlexFa
 
     # when
     run(tmdb, keep_selected_audio=True)
+
+    # then
+    assert tmdb.paths == []
+
+
+def test_no_request_when_original_is_not_in_the_audio_order(fake_plex: FakePlexFactory) -> None:
+    # given
+    fake_plex(items=[movie(1, "tmdb://11")])
+    tmdb = FakeTmdb({"movie/11": "ja"})
+    languages = OriginalLanguages(KEY, None, session=tmdb)
+
+    # when
+    for item in Plex(Settings(url=URL, token="token")).search(Criteria()):
+        item.save_preferences(table_preferences(["de"], {"*": ["en"]}), languages)
 
     # then
     assert tmdb.paths == []
