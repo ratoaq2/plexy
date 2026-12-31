@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- plexy now works with babelfish 0.7. It continues to work with babelfish 0.6.
+- plexy now requires trakit 0.7.2.
+
 ## 0.5.1
 
 - plexy is faster. In one test with 100 videos, the time for each video changed from 34 ms to 16 ms. plexy now gets the streams of up to 50 videos in one request. It also reads each different stream title only one time.

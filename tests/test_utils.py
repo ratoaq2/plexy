@@ -61,4 +61,4 @@ def test_get_expected_languages(values: typing.Mapping[str, str | None], expecte
     actual = get_expected_languages(stream)
 
     # then
-    assert actual == expected
+    assert [str(language) for language in actual] == expected

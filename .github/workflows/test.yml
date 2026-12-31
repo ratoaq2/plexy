@@ -12,6 +12,7 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        babelfish-version: ["0.6.1", "0.7.0rc1"]
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
@@ -25,5 +26,10 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-extras
 
+      - name: Install babelfish ${{ matrix.babelfish-version }}
+        run: uv pip install babelfish==${{ matrix.babelfish-version }}
+
       - name: Run tests
         run: uv run bash scripts/test.sh
+        env:
+          UV_NO_SYNC: "1" # keep the babelfish version of the matrix

@@ -79,12 +79,13 @@ plexy sorts the streams by rank and selects the first. The code is `VideoPart.__
 
 - **Target**: the language that plexy looks for. It is an entry of the `audio` list or of the subtitle
   languages. For `original`, it is the original language.
-- **Parts of a language**: a base language (`alpha3`), and an optional script and country. `en` has only a
-  base language. `pt-BR` has a country. `zh-Hant` has a script. `zh-TW-Hant` has both. The Norwegian codes
-  `no`, `nb`, and `nn` are the same base language.
+- **Parts of a language**: a base language (`alpha3`), and an optional script, country, and region. `en` has only
+  a base language. `pt-BR` has a country. `zh-Hant` has a script. `zh-TW-Hant` has both. `es-419` (Latin American
+  Spanish) has a region. The Norwegian codes `no`, `nb`, and `nn` are the same base language.
 - **Match**: a stream matches the target when each part that the target has is the same in the stream. A part
   that the target does not have has no effect. The target `en` matches `en`, `en-US`, and `en-GB`. The target
-  `pt-BR` matches only `pt-BR`. The target `zh-TW-Hant` does not match `zh-TW`, because `zh-TW` has no script.
+  `pt-BR` matches only `pt-BR`. The target `es-419` does not match `es-MX`. The target `zh-TW-Hant`
+  does not match `zh-TW`, because `zh-TW` has no script.
 - **Flag**: a mark on a stream. plexy reads a flag from Plex (`forced`, `hearingImpaired`, `visualImpaired`)
   or from a word in the title fields (`trakit`). It reads all the title fields of the stream.
   It ignores the channel names that Plex adds, for example `8 Channels (FL+FR+FC+LFE+SL+SR)`.

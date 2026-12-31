@@ -66,6 +66,12 @@ def video_part(*streams: ET.Element) -> VideoPart:
             4,
             id="matching SDH before other script",
         ),
+        pytest.param(
+            "es-419",
+            [subtitle("es-ES", 3), subtitle("es-419", 4, title="SDH", extendedDisplayTitle="Spanish SDH (SRT)")],
+            4,
+            id="matching SDH before other region",
+        ),
         pytest.param("en", [subtitle("en-US", 3), subtitle("en", 4)], 4, id="exact language between normal streams"),
         pytest.param(
             "en",
@@ -616,12 +622,22 @@ def test_forced_subtitle_with_two_languages(streams: list[ET.Element]) -> None:
 
 @pytest.mark.parametrize(
     ("language", "expected"),
-    [("pt-BR", "de"), ("pt-PT", "en"), ("pt", "en"), ("nb", "de"), ("nb-NO", "de"), ("no", "en"), ("ja", "fr")],
+    [
+        ("pt-BR", "de"),
+        ("pt-PT", "en"),
+        ("pt", "en"),
+        ("nb", "de"),
+        ("nb-NO", "de"),
+        ("no", "en"),
+        ("es-419", "de"),
+        ("es-ES", "fr"),
+        ("ja", "fr"),
+    ],
 )
 @pytest.mark.parametrize("reverse", [False, True])
 def test_most_specific_line(language: str, expected: str, reverse: bool) -> None:
     # given
-    table = {"pt": ["en"], "pt-BR": ["de"], "no": ["en"], "nb": ["de"], "*": ["fr"]}
+    table = {"pt": ["en"], "pt-BR": ["de"], "no": ["en"], "nb": ["de"], "es-419": ["de"], "*": ["fr"]}
     prefs = table_preferences(["original"], dict(reversed(table.items())) if reverse else table)
 
     # when
