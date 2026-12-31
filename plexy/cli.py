@@ -199,7 +199,7 @@ def secret_source(ctx: click.Context, key: str) -> str:
 
 def to_language(key: str, value: typing.Any) -> babelfish.Language:
     try:
-        return LANGUAGE.convert(value, None, None)
+        return typing.cast(babelfish.Language, LANGUAGE.convert(value, None, None))
     except click.BadParameter as e:
         message = f'{e.message}. Use a code such as en or pt-BR. See docs/usage.md for original, none, and "no".'
         raise click.BadParameter(message, param_hint=f"'{key}'") from None

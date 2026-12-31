@@ -14,6 +14,7 @@ import plexapi.media
 import plexapi.server
 import plexapi.video
 from trakit import trakit
+from trakit.region import get_region
 
 from plexy.exceptions import InvalidTitle, PlexUserError
 from plexy.original_language import OriginalLanguages
@@ -447,17 +448,18 @@ class Stream:
 
 
 def same_base(language: babelfish.Language, other: babelfish.Language) -> bool:
-    """Return True if the languages have the same base language. The country and the script have no effect."""
+    """Return True if the languages have the same base language. The country, script, and region have no effect."""
     codes = {BASE_LANGUAGES.get(lang.alpha3, lang.alpha3) for lang in (language, other)}
     return len(codes) == 1
 
 
 def matches(language: babelfish.Language, target: babelfish.Language) -> bool:
-    """Return True if each part of the target (base language, script, country) is the same in the language."""
+    """Return True if each part of the target (base language, script, country, region) is the same in the language."""
     return (
         same_base(language, target)
         and target.script in (None, language.script)
         and target.country in (None, language.country)
+        and get_region(target) in (None, get_region(language))
     )
 
 
@@ -577,7 +579,9 @@ class VideoPart:
         for entry in preferences.audio:
             language = self.original_language if isinstance(entry, WatchingPreference) else entry
             # an unknown language is falsy
-            candidates = [stream for stream in streams if language and same_base(stream.language, language)]
+            if not language:
+                continue
+            candidates = [stream for stream in streams if same_base(stream.language, language)]
             if candidates:
                 return min(candidates, key=VideoPart.__get_lang_key(language))
 

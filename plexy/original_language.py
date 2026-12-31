@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import typing
 
 import babelfish
 import plexapi.video
@@ -126,7 +127,7 @@ class OriginalLanguages:
         if not code:
             return None
         try:
-            return babelfish.Language.fromalpha2(code)
+            return typing.cast(babelfish.Language, babelfish.Language.fromalpha2(code))
         except (babelfish.Error, ValueError, KeyError):
             # TMDB has codes that are not ISO 639-1, for example xx (no language) and cn (Cantonese)
             logger.debug("TMDB language %s is not known", code)
