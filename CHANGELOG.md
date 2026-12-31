@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 
 - plexy now works with babelfish 0.7. It continues to work with babelfish 0.6.
 - plexy now requires trakit 0.7.2.

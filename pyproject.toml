@@ -1,6 +1,6 @@
 [project]
 name = "plexy"
-version = "0.5.1"
+version = "0.5.2"
 description = "Your language, your way"
 readme = "README.md"
 license = "MIT"
